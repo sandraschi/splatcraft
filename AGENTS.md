@@ -36,7 +36,7 @@ Ops: status, engine_status, inspect, convert, synth, edit, merge, render, worlds
 - Hostile input: validate sizes against real byte length before allocating.
 - No stubs presented as features. Unsupported formats return `unsupported` (SPZ v4 does today).
 - No mocks that hide missing behaviour. `synth` data is labelled synthetic.
-- Secrets: never read, print, log, store or ask for an API key value. No MCP tool or `dispatch` op may expose secrets; only `splatcraft-cli secret set|status|delete`, typed by the owner, may write them. If a key is needed, tell the owner to run `splatcraft-cli secret set worlds`.
+- Secrets: never read, print, log, store or ask for an API key value. No MCP tool, chat tool or `dispatch` op may expose secrets; only the owner writes them, by typing into `splatcraft-cli secret set|delete` or the masked key field in the app's Settings window (owner's decision 2026-12-02, see docs/SECRETS_STANDARD.md rule 3). Do not remove that Settings field. If a key is needed, tell the owner to use Settings > World Labs or run `splatcraft-cli secret set worlds`.
 - No em dashes in docs, code or commit messages.
 - Realistic AI-assisted timelines. A plan row is about an hour of agent work.
 

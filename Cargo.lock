@@ -1025,7 +1025,7 @@ dependencies = [
 [[package]]
 name = "craft-biz"
 version = "0.1.0"
-source = "git+https://github.com/sandraschi/craft-biz?rev=68dac49639a8ff2411a22002b71c8d6592e50790#68dac49639a8ff2411a22002b71c8d6592e50790"
+source = "git+https://github.com/sandraschi/craft-biz?rev=5d0d539b1525624405c1cdb831e60b8e8ac7134b#5d0d539b1525624405c1cdb831e60b8e8ac7134b"
 dependencies = [
  "chrono",
  "serde",
@@ -1037,7 +1037,7 @@ dependencies = [
 [[package]]
 name = "craft-biz-ui"
 version = "0.1.0"
-source = "git+https://github.com/sandraschi/craft-biz?rev=68dac49639a8ff2411a22002b71c8d6592e50790#68dac49639a8ff2411a22002b71c8d6592e50790"
+source = "git+https://github.com/sandraschi/craft-biz?rev=5d0d539b1525624405c1cdb831e60b8e8ac7134b#5d0d539b1525624405c1cdb831e60b8e8ac7134b"
 dependencies = [
  "craft-biz",
  "dejavu",

@@ -17,7 +17,7 @@ serde_json = { workspace = true }
 eframe = { version = "0.37", features = ["wgpu"] }
 # Shared craft UI kit (skins). Git dependency, pinned, without the gantt
 # feature, so a fresh clone builds with no sibling checkout.
-craft-biz-ui = { git = "https://github.com/sandraschi/craft-biz", rev = "68dac49639a8ff2411a22002b71c8d6592e50790", default-features = false }
+craft-biz-ui = { git = "https://github.com/sandraschi/craft-biz", rev = "5d0d539b1525624405c1cdb831e60b8e8ac7134b", default-features = false }
 
 [dev-dependencies]
 egui_kittest = { version = "0.37", features = ["snapshot", "wgpu"] }
