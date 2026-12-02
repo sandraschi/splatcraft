@@ -618,24 +618,42 @@ mod tests {
     /// Pixel test through wgpu. The PNGs are Mesa lavapipe renders on Linux;
     /// the winops service session on Goliath cannot create a wgpu device, so
     /// the test is skipped on Windows (same rule as devcraft).
+    // One harness per test: egui_kittest panics when several snapshot
+    // results are dropped in one test. Regenerate with UPDATE_SNAPSHOTS=1 on Linux.
+
     #[test]
     #[cfg_attr(windows, ignore = "needs a wgpu device; the goldens are Linux renders")]
-    fn snapshot_settings_dark_and_light() {
+    fn snapshot_settings_worldlabs_dark() {
         snap(
             skins::SkinId::BattleConsole,
             Tab::WorldLabs,
             "settings_worldlabs_dark",
         );
+    }
+
+    #[test]
+    #[cfg_attr(windows, ignore = "needs a wgpu device; the goldens are Linux renders")]
+    fn snapshot_settings_worldlabs_light() {
         snap(
             skins::SkinId::DaylightStudio,
             Tab::WorldLabs,
             "settings_worldlabs_light",
         );
+    }
+
+    #[test]
+    #[cfg_attr(windows, ignore = "needs a wgpu device; the goldens are Linux renders")]
+    fn snapshot_settings_appearance_dark() {
         snap(
             skins::SkinId::BattleConsole,
             Tab::Appearance,
             "settings_appearance_dark",
         );
+    }
+
+    #[test]
+    #[cfg_attr(windows, ignore = "needs a wgpu device; the goldens are Linux renders")]
+    fn snapshot_settings_appearance_light() {
         snap(
             skins::SkinId::DaylightStudio,
             Tab::Appearance,
