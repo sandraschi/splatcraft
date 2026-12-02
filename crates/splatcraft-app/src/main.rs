@@ -10,6 +10,7 @@
 
 mod app;
 mod panels;
+mod settings;
 
 fn open_arg(args: &[String]) -> Option<String> {
     let mut it = args.iter();

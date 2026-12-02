@@ -96,25 +96,38 @@ tests and `--smoke` green, and the parity matrix updated.
 ### Tier 6 - Foundations, Settings window, Skins (est. 1 day)
 
 Phase 6a - Shared code
-- [ ] Add `craft-biz-ui` as a git dependency on `sandraschi/craft-biz` (pinned rev). Check
-      what it pulls in transitively (`craft-biz` domain crate) and that layering stays clean.
-- [ ] Move devcraft's skin engine (`devcraft-app/src/skins.rs`: 9 skins, card decor styles,
-      backdrops, Daylight Studio light mode at >= 7:1 contrast) into `craft-biz-ui` as a
-      `skins` module; switch devcraft to it in the same change so there is one copy.
-- [ ] Clean up the 81 untracked `.bak` files in the working tree (none are tracked).
+- [x] Add `craft-biz-ui` as a git dependency on `sandraschi/craft-biz` (pinned rev). It pulls
+      in the `craft-biz` domain crate; its `egui_gantt` sibling path dependency is now an
+      optional default feature (`gantt`), which splatcraft turns off, so a fresh clone builds.
+- [x] Move devcraft's skin engine (9 skins, card decor styles, backdrops, Daylight Studio) into
+      `craft-biz-ui::skins`; devcraft switched in the same change (one copy). New test: every
+      skin and decor keeps primary text >= 7:1 and secondary >= 4.5:1 on canvas and cards.
+- [ ] ~~Clean up the 81 untracked `.bak` files~~ Dropped: fileops `.bak` sidecars are expected
+      on Goliath and stay untracked.
 
 Phase 6b - Settings window (replaces the Preferences dialog, `Ctrl+,`)
-- [ ] Tabs: General, Appearance, World Labs, LLM (filled in Tier 9), DIY Engines, Data.
-- [ ] **World Labs tab:** API key field (masked input, Save, Test, Clear) stored via
-      `craft-secrets`; shows key source (credential store / env var / none), live balance and
-      spent-vs-cap after Test; spend cap setting; link to platform.worldlabs.ai/billing; note
-      that web-app credits are separate.
-- [ ] **DIY Engines tab:** `SPLATCRAFT_TOOLS` folder picker; detected ffmpeg / COLMAP / Brush /
-      ns-train with versions; download links for missing ones.
-- [ ] **Appearance tab:** skin picker with live preview, decor, backdrop, light/dark, UI zoom.
-- [ ] Worlds panel stops telling the user to open a terminal; it links to Settings > World Labs.
+- [x] Tabs: General, Appearance, World Labs, LLM (placeholder until Tier 9), DIY Engines, Data.
+      `Ctrl+,` now actually opens it (the old shortcut was listed but not handled).
+- [x] **World Labs tab:** masked key field with Save / Check account / Remove stored key, stored
+      via `craft-secrets`; shows key source (credential store / env var / none); account check
+      runs on a worker thread and shows remaining API credits plus spent vs cap; links to
+      platform.worldlabs.ai and billing; says web-app credits are separate.
+      Partial: the spend cap is shown, not editable (still `SPLATCRAFT_MARBLE_CAP`); editing
+      it needs a settings file read by core, moved to Tier 7.
+- [x] **DIY Engines tab:** background scan of all engines (found path or missing) with download
+      links for ffmpeg, COLMAP and Brush. Partial: no `SPLATCRAFT_TOOLS` folder picker and no
+      version numbers yet (same settings-file dependency), moved to Tier 7.
+- [x] **Appearance tab:** shared skin card (9 skins, decor, backdrop, intensity, animation),
+      View > Skin menu, top-bar light/dark toggle. UI zoom lives in General.
+- [x] Worlds panel stops telling the user to open a terminal; it has a Settings > World Labs button.
+- [x] Menu-bar tagline used a hardcoded light green that vanished on light skins; it now uses
+      the skin's contrast-tested secondary text colour.
 
 ### Tier 7 - World Labs core parity: account, generation, history, prompts, gallery (est. 1 day)
+
+Phase 7 carry-over from Tier 6
+- [ ] Settings file read by core: editable spend cap, `SPLATCRAFT_TOOLS` folder picker, engine
+      versions in the DIY Engines tab.
 
 Phase 7a - Account checks (CLI, MCP and app)
 - [ ] `splatcraft-cli worlds account`: one report with key source, key valid (live call),

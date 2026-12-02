@@ -47,6 +47,8 @@ impl Default for WorldsPanelState {
 
 pub enum WorldsUiEvent {
     None,
+    /// Open Settings on the World Labs tab (API key, account check).
+    OpenSettings,
     RunAction,
     QuickGet(String),
     QuickFetch(String),
@@ -307,6 +309,11 @@ pub fn show(ui: &mut egui::Ui, state: &mut WorldsPanelState) -> WorldsUiEvent {
             });
     }
 
-    ui.small("API key: run `splatcraft-cli secret set worlds` in a terminal.");
+    ui.horizontal(|ui| {
+        ui.small("API key and credit balance:");
+        if ui.small_button("Settings > World Labs...").clicked() {
+            event = WorldsUiEvent::OpenSettings;
+        }
+    });
     event
 }

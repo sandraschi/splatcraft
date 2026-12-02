@@ -10,12 +10,13 @@
 #![deny(clippy::unimplemented)]
 #![deny(clippy::todo)]
 
+use craft_biz_ui::skins::{self, SkinId, SkinState};
 use eframe::{egui, egui_wgpu, wgpu};
 use serde_json::{json, Value};
 use splat_view::{LiveScene, View};
 use splatcraft_core::{dispatch, error_json};
 
-/// Modal dialogs of the Help suite plus preferences.
+/// Modal dialogs of the Help suite plus Settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ActiveDialog {
     CommandPalette,
@@ -23,7 +24,7 @@ enum ActiveDialog {
     ProjectDocs,
     LicensesNotices,
     About,
-    Preferences,
+    Settings,
 }
 
 /// Undo entry: restores the path fields and the last result text.
@@ -37,6 +38,7 @@ struct UndoEntry {
 
 use crate::panels::library::{self, LibraryState};
 use crate::panels::worlds::{self, WorldsPanelState, WorldsUiEvent};
+use crate::settings::{SettingsEvent, SettingsState, Tab as SettingsTab};
 
 pub struct SplatApp {
     // Core file fields.
@@ -47,7 +49,9 @@ pub struct SplatApp {
     result_title: String,
     status_text: String,
     recent: Vec<String>,
-    dark_mode: bool,
+    /// Shared craft skin (craft-biz-ui), saved in %LOCALAPPDATA%\splatcraft\skin.json.
+    skin: SkinState,
+    settings: SettingsState,
     active_dialog: Option<ActiveDialog>,
     palette_query: String,
     // Dock visibility (View / Window menus).
@@ -123,7 +127,11 @@ impl Default for SplatApp {
                 splatcraft_core::VERSION
             ),
             recent: Vec::new(),
-            dark_mode: true,
+            skin: SkinState {
+                app: "splatcraft".to_string(),
+                ..SkinState::default()
+            },
+            settings: SettingsState::default(),
             active_dialog: None,
             palette_query: String::new(),
             show_toolbox: true,
@@ -180,8 +188,12 @@ impl Default for SplatApp {
 
 impl SplatApp {
     pub fn new(cc: &eframe::CreationContext<'_>, open: Option<String>) -> Self {
-        apply_theme(&cc.egui_ctx, true);
-        let mut app = Self::default();
+        apply_text_scale(&cc.egui_ctx);
+        let mut app = Self {
+            skin: SkinState::load("splatcraft"),
+            ..Self::default()
+        };
+        app.skin.apply_to_ctx(&cc.egui_ctx);
         if let Some(path) = open.filter(|p| !p.is_empty()) {
             app.path = path;
             app.pending_open = true;
@@ -568,69 +580,27 @@ impl egui_wgpu::CallbackTrait for SplatCallback {
 
 // ---------- Craft theme helpers (Pattern 2 workstation) ----------
 
-fn harsh_visuals() -> egui::Visuals {
-    let mut v = egui::Visuals::dark();
-    v.override_text_color = Some(egui::Color32::from_rgb(245, 247, 250));
-    v.window_fill = egui::Color32::from_rgb(10, 13, 18);
-    v.panel_fill = egui::Color32::from_rgb(10, 18, 34);
-    v.extreme_bg_color = egui::Color32::from_rgb(2, 6, 18);
-    v.code_bg_color = egui::Color32::from_rgb(4, 10, 24);
-    v.faint_bg_color = egui::Color32::from_rgb(16, 28, 50);
-    v.widgets.noninteractive.bg_stroke =
-        egui::Stroke::new(1.0, egui::Color32::from_rgb(38, 54, 84));
-    v.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, egui::Color32::from_rgb(48, 66, 102));
-    v.widgets.hovered.bg_stroke = egui::Stroke::new(1.5, egui::Color32::from_rgb(125, 211, 252));
-    v.selection.bg_fill = egui::Color32::from_rgb(36, 64, 107);
-    v
-}
-
-fn crisp_light_visuals() -> egui::Visuals {
-    let mut v = egui::Visuals::light();
-    v.override_text_color = Some(egui::Color32::BLACK);
-    v.weak_text_color = Some(egui::Color32::BLACK);
-    v.window_fill = egui::Color32::WHITE;
-    v.panel_fill = egui::Color32::WHITE;
-    v.extreme_bg_color = egui::Color32::WHITE;
-    v.faint_bg_color = egui::Color32::WHITE;
-    v.code_bg_color = egui::Color32::WHITE;
-    v.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0, egui::Color32::BLACK);
-    v.widgets.inactive.fg_stroke = egui::Stroke::new(1.0, egui::Color32::BLACK);
-    v.widgets.hovered.fg_stroke = egui::Stroke::new(1.5, egui::Color32::BLACK);
-    v.widgets.active.fg_stroke = egui::Stroke::new(1.5, egui::Color32::BLACK);
-    v.widgets.noninteractive.bg_stroke =
-        egui::Stroke::new(1.0, egui::Color32::from_rgb(226, 232, 240));
-    v.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, egui::Color32::from_rgb(203, 213, 225));
-    v.widgets.hovered.bg_stroke = egui::Stroke::new(1.5, egui::Color32::from_rgb(14, 165, 233));
-    v
-}
-
-fn apply_theme(ctx: &egui::Context, dark: bool) {
-    ctx.set_visuals(if dark {
-        harsh_visuals()
-    } else {
-        crisp_light_visuals()
-    });
-    let theme = if dark {
-        egui::Theme::Dark
-    } else {
-        egui::Theme::Light
-    };
-    ctx.style_mut_of(theme, |s| {
-        use egui::TextStyle::*;
-        for (ts, size) in [
-            (Body, 16.0),
-            (Button, 16.0),
-            (Heading, 23.0),
-            (Monospace, 14.0),
-            (Small, 13.0),
-        ] {
-            if let Some(f) = s.text_styles.get_mut(&ts) {
-                f.size = size;
+/// Text sizes and spacing for both themes. Colours come from the craft skin
+/// (`SkinState::apply_to_ctx`), which is applied every frame.
+fn apply_text_scale(ctx: &egui::Context) {
+    for theme in [egui::Theme::Dark, egui::Theme::Light] {
+        ctx.style_mut_of(theme, |s| {
+            use egui::TextStyle::*;
+            for (ts, size) in [
+                (Body, 16.0),
+                (Button, 16.0),
+                (Heading, 23.0),
+                (Monospace, 14.0),
+                (Small, 13.0),
+            ] {
+                if let Some(f) = s.text_styles.get_mut(&ts) {
+                    f.size = size;
+                }
             }
-        }
-        s.spacing.item_spacing = egui::vec2(10.0, 8.0);
-        s.spacing.button_padding = egui::vec2(10.0, 6.0);
-    });
+            s.spacing.item_spacing = egui::vec2(10.0, 8.0);
+            s.spacing.button_padding = egui::vec2(10.0, 6.0);
+        });
+    }
 }
 
 fn handle_zoom(ctx: &egui::Context) {
@@ -638,48 +608,6 @@ fn handle_zoom(ctx: &egui::Context) {
     if (zoom - 1.0).abs() > f32::EPSILON {
         ctx.set_zoom_factor((ctx.zoom_factor() * zoom).clamp(0.6, 2.5));
     }
-}
-
-/// Vector sun / moon toggle. Glyphs would be tofu in the default font.
-fn theme_toggle_button(ui: &mut egui::Ui, dark_mode: &mut bool) -> bool {
-    let size = egui::vec2(30.0, 30.0);
-    let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
-    if ui.is_rect_visible(rect) {
-        let visuals = ui.style().interact(&resp);
-        ui.painter().rect(
-            rect,
-            egui::CornerRadius::same(6),
-            visuals.bg_fill,
-            visuals.bg_stroke,
-            egui::StrokeKind::Inside,
-        );
-        let center = rect.center();
-        let painter = ui.painter();
-        if *dark_mode {
-            let sun = egui::Color32::from_rgb(251, 191, 36);
-            painter.circle_filled(center, 4.5, sun);
-            let mut i = 0;
-            while i < 8 {
-                let angle = (i as f32) * std::f32::consts::TAU / 8.0;
-                let dir = egui::vec2(angle.cos(), angle.sin());
-                painter.line_segment(
-                    [center + dir * 6.5, center + dir * 9.2],
-                    egui::Stroke::new(1.6, sun),
-                );
-                i += 1;
-            }
-        } else {
-            let moon = egui::Color32::from_rgb(51, 65, 85);
-            painter.circle_filled(center, 6.5, moon);
-            painter.circle_filled(center + egui::vec2(3.0, -2.2), 5.5, visuals.bg_fill);
-        }
-    }
-    let clicked = resp.on_hover_text("Toggle light / dark theme").clicked();
-    if clicked {
-        *dark_mode = !*dark_mode;
-        apply_theme(ui.ctx(), *dark_mode);
-    }
-    clicked
 }
 
 /// egui MenuBar already switches the open menu on hover while one menu is
@@ -809,8 +737,8 @@ impl SplatApp {
                         ui.close();
                     }
                     ui.separator();
-                    if ui.button("Preferences... (Ctrl+,)").clicked() {
-                        self.active_dialog = Some(ActiveDialog::Preferences);
+                    if ui.button("Settings... (Ctrl+,)").clicked() {
+                        self.open_settings(SettingsTab::General);
                         ui.close();
                     }
                 });
@@ -827,15 +755,23 @@ impl SplatApp {
                         self.view = View::default();
                         ui.close();
                     }
-                    ui.menu_button("Theme", |ui| {
-                        if ui.button("Dark").clicked() {
-                            self.dark_mode = true;
-                            apply_theme(ui.ctx(), true);
+                    ui.menu_button("Skin", |ui| {
+                        for skin in SkinId::ALL {
+                            if ui
+                                .selectable_label(self.skin.skin == skin, skin.label())
+                                .clicked()
+                            {
+                                self.skin.select(skin);
+                                ui.close();
+                            }
+                        }
+                        ui.separator();
+                        if ui.button("Toggle light / dark").clicked() {
+                            self.skin.toggle_daylight();
                             ui.close();
                         }
-                        if ui.button("Light").clicked() {
-                            self.dark_mode = false;
-                            apply_theme(ui.ctx(), false);
+                        if ui.button("More in Settings > Appearance...").clicked() {
+                            self.open_settings(SettingsTab::Appearance);
                             ui.close();
                         }
                     });
@@ -982,10 +918,13 @@ impl SplatApp {
                     }
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let _ = theme_toggle_button(ui, &mut self.dark_mode);
+                    if skins::theme_toggle_button(ui, self.skin.skin == SkinId::DaylightStudio) {
+                        self.skin.toggle_daylight();
+                    }
+                    // Secondary text colour: contrast-tested on every skin, light included.
                     ui.label(
                         egui::RichText::new("100% Safe Rust - 0 Sockets - dispatch only")
-                            .color(egui::Color32::from_rgb(110, 255, 150))
+                            .color(self.skin.palette().text_secondary)
                             .small(),
                     );
                 });
@@ -1311,6 +1250,7 @@ impl SplatApp {
                 if self.show_worlds {
                     card_frame(ui, |ui| match worlds::show(ui, &mut self.worlds) {
                         WorldsUiEvent::None => {}
+                        WorldsUiEvent::OpenSettings => self.open_settings(SettingsTab::WorldLabs),
                         WorldsUiEvent::RunAction => self.do_worlds(),
                         WorldsUiEvent::QuickGet(id) => {
                             self.worlds.world_id = id.clone();
@@ -1473,7 +1413,7 @@ impl SplatApp {
                     ("Ctrl+K", "Command palette"),
                     ("F1", "This cheat sheet"),
                     ("Ctrl+Z / Ctrl+Y", "Undo / redo path fields"),
-                    ("Ctrl+,", "Preferences"),
+                    ("Ctrl+,", "Settings (skins, World Labs key, engines)"),
                     ("drag / wheel / double-click", "Orbit / zoom / reset camera"),
                 ] {
                     ui.monospace(format!("{k:22} {v}"));
@@ -1496,7 +1436,7 @@ impl SplatApp {
                 ] {
                     ui.monospace(f);
                 }
-                ui.small("Secrets: only `splatcraft-cli secret set worlds` writes keys. UI never shows values.");
+                ui.small("Keys: Settings > World Labs, or `splatcraft-cli secret set worlds`. Stored values are never shown.");
                 if ui.button("Close").clicked() {
                     self.active_dialog = None;
                 }
@@ -1525,21 +1465,17 @@ impl SplatApp {
                 }
             });
         }
-        if dlg == Some(ActiveDialog::Preferences) {
-            egui::Window::new("Preferences (Ctrl+,)").show(ctx, |ui| {
-                ui.checkbox(&mut self.dark_mode, "dark mode");
-                if ui.button("Apply theme").clicked() {
-                    apply_theme(ctx, self.dark_mode);
-                }
-                ui.small(
-                    "Tool lookup order: SPLATCRAFT_<TOOL> env, PATH, then SPLATCRAFT_TOOLS dir.",
-                );
-                ui.small("Data dir: SPLATCRAFT_DATA (default ./data). Root jail: SPLATCRAFT_ROOT.");
-                if ui.button("Close").clicked() {
-                    self.active_dialog = None;
-                }
-            });
+        if dlg == Some(ActiveDialog::Settings)
+            && self.settings.show(ctx, &mut self.skin) == SettingsEvent::Close
+        {
+            self.active_dialog = None;
         }
+    }
+
+    /// Opens the Settings window on `tab` (Ctrl+, opens General).
+    fn open_settings(&mut self, tab: SettingsTab) {
+        self.settings.open_at(tab);
+        self.active_dialog = Some(ActiveDialog::Settings);
     }
 }
 
@@ -1555,6 +1491,8 @@ impl eframe::App for SplatApp {
             self.load_scene(frame);
         }
         handle_zoom(ui.ctx());
+        // Skin colours every frame, as devcraft does (cheap: one set_visuals).
+        self.skin.apply_to_ctx(ui.ctx());
         // Global shortcuts.
         ui.ctx().input(|i| {
             if i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::O) {
@@ -1566,6 +1504,9 @@ impl eframe::App for SplatApp {
         if ctrl && !shift && ui.ctx().input(|i| i.key_pressed(egui::Key::K)) {
             self.palette_query.clear();
             self.active_dialog = Some(ActiveDialog::CommandPalette);
+        }
+        if ctrl && !shift && ui.ctx().input(|i| i.key_pressed(egui::Key::Comma)) {
+            self.open_settings(SettingsTab::General);
         }
         if ui.ctx().input(|i| i.key_pressed(egui::Key::F1)) {
             self.active_dialog = Some(ActiveDialog::KeyboardShortcuts);
@@ -1606,6 +1547,25 @@ impl eframe::App for SplatApp {
         self.inspector_panel(ui);
 
         egui::CentralPanel::default().show(ui, |ui| {
+            // Skin backdrop: painted only inside the central panel, behind the content.
+            let animate = self.skin.animate_backdrop && self.skin.backdrop.animated();
+            let time = if animate {
+                ui.ctx().input(|i| i.time) as f32
+            } else {
+                skins::FROZEN_BACKDROP_TIME
+            };
+            skins::paint_backdrop(
+                ui,
+                &self.skin.palette(),
+                self.skin.backdrop,
+                time,
+                0.5,
+                self.skin.backdrop_intensity,
+            );
+            if animate {
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_millis(120));
+            }
             ui.heading("splatcraft workstation");
             self.quick_row(ui, frame);
             ui.separator();
@@ -1742,6 +1702,7 @@ pub fn run_smoke_checks() -> Result<Vec<String>, String> {
         "Project Files and Docs...",
         "Licenses and Notices...",
         "About SplatCraft",
+        "Settings... (Ctrl+,)",
         "splatcraft workstation",
     ] {
         check_string_for_tofu(s).map_err(|e| e.to_string())?;

@@ -1,0 +1,651 @@
+//! Settings window (Ctrl+,): General, Appearance, World Labs, LLM, DIY Engines, Data.
+//!
+//! API keys are written through `splatcraft_core::secrets` into the OS
+//! credential store. This window never shows a stored value, only whether one
+//! is set and where it comes from. Network checks run on a worker thread so
+//! the window never freezes while World Labs answers.
+
+use craft_biz_ui::skins::{self, SkinState};
+use eframe::egui;
+use serde_json::{json, Value};
+use splatcraft_core::{dispatch, error_json};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+
+/// World Labs account page: API keys and API credits.
+pub const WORLDLABS_PLATFORM_URL: &str = "https://platform.worldlabs.ai/";
+/// World Labs billing page for API credits.
+pub const WORLDLABS_BILLING_URL: &str = "https://platform.worldlabs.ai/billing";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tab {
+    General,
+    Appearance,
+    WorldLabs,
+    Llm,
+    Engines,
+    Data,
+}
+
+impl Tab {
+    pub const ALL: [Tab; 6] = [
+        Tab::General,
+        Tab::Appearance,
+        Tab::WorldLabs,
+        Tab::Llm,
+        Tab::Engines,
+        Tab::Data,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Tab::General => "General",
+            Tab::Appearance => "Appearance",
+            Tab::WorldLabs => "World Labs",
+            Tab::Llm => "LLM",
+            Tab::Engines => "DIY Engines",
+            Tab::Data => "Data",
+        }
+    }
+}
+
+/// What the World Labs account check found. Built off the UI thread.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AccountReport {
+    /// Remaining API credits from `GET /credits`, when the call worked.
+    pub remaining: Option<f64>,
+    /// Error text from the credits call (bad key, no key, offline, ...).
+    pub credits_error: Option<String>,
+    pub spent: Option<u64>,
+    pub cap: Option<u64>,
+    pub headroom: Option<u64>,
+    pub ledger_path: Option<String>,
+}
+
+impl AccountReport {
+    /// Reads the `worlds credits` and `worlds ledger` results.
+    pub fn from_values(credits: &Value, ledger: &Value) -> AccountReport {
+        let mut r = AccountReport::default();
+        if credits["success"] == true {
+            let body = &credits["credits"];
+            r.remaining = body
+                .get("remaining_credits")
+                .or_else(|| body.get("credits"))
+                .or_else(|| body.get("balance"))
+                .and_then(Value::as_f64);
+            if r.remaining.is_none() {
+                r.credits_error = Some(format!("unexpected credits reply: {body}"));
+            }
+        } else {
+            r.credits_error = Some(error_text(credits));
+        }
+        if ledger["success"] == true {
+            r.spent = ledger["spent_credits"].as_u64();
+            r.cap = ledger["cap_credits"].as_u64();
+            r.headroom = ledger["headroom_credits"].as_u64();
+            r.ledger_path = ledger["ledger"].as_str().map(str::to_string);
+        }
+        r
+    }
+}
+
+/// Human text for an `error_json` value.
+pub fn error_text(v: &Value) -> String {
+    let msg = v
+        .get("error")
+        .and_then(Value::as_str)
+        .or_else(|| v.get("message").and_then(Value::as_str))
+        .unwrap_or("unknown error");
+    match v.get("error_type").and_then(Value::as_str) {
+        Some(t) if !t.is_empty() => format!("{t}: {msg}"),
+        _ => msg.to_string(),
+    }
+}
+
+/// Where the World Labs key comes from, from `secrets::status()`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum KeyState {
+    Unknown(String),
+    NotSet,
+    Set { source: String, env: String },
+}
+
+impl KeyState {
+    pub fn from_status(status: &Value) -> KeyState {
+        let rows = match status["secrets"].as_array() {
+            Some(r) => r,
+            None => return KeyState::Unknown(error_text(status)),
+        };
+        let Some(row) = rows.iter().find(|r| r["name"] == "worlds") else {
+            return KeyState::Unknown("no worlds entry in secret status".to_string());
+        };
+        if row["set"] == true {
+            KeyState::Set {
+                source: row["source"].as_str().unwrap_or("unknown").to_string(),
+                env: row["env"]
+                    .as_str()
+                    .unwrap_or("WORLDLABS_API_KEY")
+                    .to_string(),
+            }
+        } else {
+            KeyState::NotSet
+        }
+    }
+
+    pub fn describe(&self) -> String {
+        match self {
+            KeyState::Unknown(e) => format!("Key status unknown: {e}"),
+            KeyState::NotSet => "No API key set.".to_string(),
+            KeyState::Set { source, env } if source == "env" => {
+                format!("Key set from the environment variable {env} (it overrides a stored key).")
+            }
+            KeyState::Set { .. } => "Key set in the OS credential store.".to_string(),
+        }
+    }
+}
+
+pub struct SettingsState {
+    pub tab: Tab,
+    key_input: String,
+    key_state: Option<KeyState>,
+    message: String,
+    account: Option<AccountReport>,
+    account_job: Option<Receiver<AccountReport>>,
+    engines: Option<Value>,
+    engines_job: Option<Receiver<Value>>,
+}
+
+impl Default for SettingsState {
+    fn default() -> Self {
+        Self {
+            tab: Tab::General,
+            key_input: String::new(),
+            key_state: None,
+            message: String::new(),
+            account: None,
+            account_job: None,
+            engines: None,
+            engines_job: None,
+        }
+    }
+}
+
+/// What the app should do after drawing the window.
+#[derive(Debug, PartialEq, Eq)]
+pub enum SettingsEvent {
+    None,
+    Close,
+}
+
+impl SettingsState {
+    /// Called when the window opens: show `tab` and refresh the key status.
+    pub fn open_at(&mut self, tab: Tab) {
+        self.tab = tab;
+        self.refresh_key_state();
+    }
+
+    fn refresh_key_state(&mut self) {
+        let status = splatcraft_core::secrets::status().unwrap_or_else(|e| error_json(&e));
+        self.key_state = Some(KeyState::from_status(&status));
+    }
+
+    pub fn checking_account(&self) -> bool {
+        self.account_job.is_some()
+    }
+
+    /// Starts the account check (credits + ledger) on a worker thread.
+    pub fn start_account_check(&mut self) {
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let credits = dispatch("worlds", &json!({"action": "credits"}))
+                .unwrap_or_else(|e| error_json(&e));
+            let ledger =
+                dispatch("worlds", &json!({"action": "ledger"})).unwrap_or_else(|e| error_json(&e));
+            let _ = tx.send(AccountReport::from_values(&credits, &ledger));
+        });
+        self.account_job = Some(rx);
+    }
+
+    fn start_engine_scan(&mut self) {
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let v = dispatch("engine_status", &json!({})).unwrap_or_else(|e| error_json(&e));
+            let _ = tx.send(v);
+        });
+        self.engines_job = Some(rx);
+    }
+
+    /// Collects finished worker results. Returns true while work is pending.
+    fn poll(&mut self) -> bool {
+        if let Some(rx) = &self.account_job {
+            match rx.try_recv() {
+                Ok(r) => {
+                    self.account = Some(r);
+                    self.account_job = None;
+                }
+                Err(TryRecvError::Disconnected) => {
+                    self.account_job = None;
+                    self.message = "Account check stopped unexpectedly.".to_string();
+                }
+                Err(TryRecvError::Empty) => {}
+            }
+        }
+        if let Some(rx) = &self.engines_job {
+            match rx.try_recv() {
+                Ok(v) => {
+                    self.engines = Some(v);
+                    self.engines_job = None;
+                }
+                Err(TryRecvError::Disconnected) => self.engines_job = None,
+                Err(TryRecvError::Empty) => {}
+            }
+        }
+        self.account_job.is_some() || self.engines_job.is_some()
+    }
+
+    fn save_key(&mut self) {
+        match splatcraft_core::secrets::set("worlds", &self.key_input) {
+            Ok(_) => {
+                self.message =
+                    "Saved to the OS credential store. Checking the account...".to_string();
+                self.key_input.clear();
+                self.refresh_key_state();
+                self.start_account_check();
+            }
+            Err(e) => self.message = format!("Not saved: {e}"),
+        }
+    }
+
+    fn clear_key(&mut self) {
+        match splatcraft_core::secrets::delete("worlds") {
+            Ok(v) if v["removed"] == true => {
+                self.message = "Stored key removed.".to_string();
+                self.account = None;
+            }
+            Ok(_) => self.message = "No stored key to remove.".to_string(),
+            Err(e) => self.message = format!("Could not remove the key: {e}"),
+        }
+        self.refresh_key_state();
+    }
+
+    /// Draws the window. `open` is cleared when the user closes it.
+    pub fn show(&mut self, ctx: &egui::Context, skin: &mut SkinState) -> SettingsEvent {
+        if self.poll() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(150));
+        }
+        let mut event = SettingsEvent::None;
+        let mut open = true;
+        egui::Window::new("Settings (Ctrl+,)")
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(true)
+            .default_width(640.0)
+            .show(ctx, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    for tab in Tab::ALL {
+                        if ui.selectable_label(self.tab == tab, tab.label()).clicked() {
+                            self.tab = tab;
+                            if tab == Tab::WorldLabs {
+                                self.refresh_key_state();
+                            }
+                            if tab == Tab::Engines
+                                && self.engines.is_none()
+                                && self.engines_job.is_none()
+                            {
+                                self.start_engine_scan();
+                            }
+                        }
+                    }
+                });
+                ui.separator();
+                egui::ScrollArea::vertical()
+                    .id_salt("settings_scroll")
+                    .max_height(520.0)
+                    .show(ui, |ui| match self.tab {
+                        Tab::General => general_tab(ui),
+                        Tab::Appearance => skins::skin_settings_card(ui, skin),
+                        Tab::WorldLabs => self.worlds_tab(ui),
+                        Tab::Llm => llm_tab(ui),
+                        Tab::Engines => self.engines_tab(ui),
+                        Tab::Data => data_tab(ui),
+                    });
+                ui.separator();
+                if ui.button("Close (Esc)").clicked() {
+                    event = SettingsEvent::Close;
+                }
+            });
+        if !open {
+            event = SettingsEvent::Close;
+        }
+        event
+    }
+
+    fn worlds_tab(&mut self, ui: &mut egui::Ui) {
+        ui.heading("World Labs Marble");
+        ui.label(
+            "Cloud splat generation from text, images or video at worldlabs.ai. \
+             Each world costs API credits (about 1500 for marble-1.1). The DIY path \
+             (your own photos or video, trained locally) is free.",
+        );
+        ui.label(
+            "API credits are bought at platform.worldlabs.ai and are separate from \
+             credits in the marble.worldlabs.ai web app.",
+        );
+        ui.horizontal(|ui| {
+            ui.hyperlink_to("Get an API key", WORLDLABS_PLATFORM_URL);
+            ui.label("|");
+            ui.hyperlink_to("Buy API credits", WORLDLABS_BILLING_URL);
+        });
+        ui.add_space(6.0);
+
+        let state_text = self
+            .key_state
+            .as_ref()
+            .map(KeyState::describe)
+            .unwrap_or_else(|| "Key status not read yet.".to_string());
+        ui.label(egui::RichText::new(state_text).strong());
+
+        ui.horizontal(|ui| {
+            ui.label("API key");
+            ui.add(
+                egui::TextEdit::singleline(&mut self.key_input)
+                    .password(true)
+                    .hint_text("paste the key here")
+                    .desired_width(320.0),
+            );
+        });
+        ui.horizontal(|ui| {
+            let can_save = !self.key_input.trim().is_empty();
+            if ui
+                .add_enabled(can_save, egui::Button::new("Save key"))
+                .on_hover_text("Stores the key in the Windows Credential Manager")
+                .clicked()
+            {
+                self.save_key();
+            }
+            if ui
+                .add_enabled(!self.checking_account(), egui::Button::new("Check account"))
+                .on_hover_text("Live credit balance and splatcraft's own spend, no credits used")
+                .clicked()
+            {
+                self.message.clear();
+                self.start_account_check();
+            }
+            if ui
+                .button("Remove stored key")
+                .on_hover_text("Deletes the key from the credential store")
+                .clicked()
+            {
+                self.clear_key();
+            }
+        });
+        if !self.message.is_empty() {
+            ui.label(&self.message);
+        }
+
+        ui.add_space(6.0);
+        ui.label(egui::RichText::new("Account").strong());
+        if self.checking_account() {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label("Asking World Labs...");
+            });
+        }
+        match &self.account {
+            None if !self.checking_account() => {
+                ui.label("Not checked yet. Press Check account.");
+            }
+            None => {}
+            Some(r) => account_lines(ui, r),
+        }
+    }
+
+    fn engines_tab(&mut self, ui: &mut egui::Ui) {
+        ui.heading("DIY splat engines");
+        ui.label(
+            "The free, local path: ffmpeg pulls frames from video, COLMAP solves the \
+             cameras, Brush trains the splat. Lookup order: SPLATCRAFT_<TOOL> variable, \
+             PATH, then the SPLATCRAFT_TOOLS folder.",
+        );
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(self.engines_job.is_none(), egui::Button::new("Scan again"))
+                .clicked()
+            {
+                self.start_engine_scan();
+            }
+            if self.engines_job.is_some() {
+                ui.spinner();
+                ui.label("Scanning...");
+            }
+        });
+        if let Some(v) = &self.engines {
+            if let Some(rows) = v["engines"].as_array() {
+                ui.label(format!(
+                    "{} of {} engines found.",
+                    v["up"].as_u64().unwrap_or(0),
+                    v["total"].as_u64().unwrap_or(rows.len() as u64)
+                ));
+                egui::Grid::new("engines_grid")
+                    .striped(true)
+                    .num_columns(3)
+                    .show(ui, |ui| {
+                        for r in rows {
+                            ui.label(r["engine"].as_str().unwrap_or("?"));
+                            let up = r["status"] == "up";
+                            ui.label(if up { "found" } else { "missing" });
+                            let detail = if up {
+                                r["path"].as_str().unwrap_or("").to_string()
+                            } else {
+                                r["purpose"].as_str().unwrap_or("").to_string()
+                            };
+                            ui.label(detail);
+                            ui.end_row();
+                        }
+                    });
+            } else {
+                ui.label(format!("Engine scan failed: {}", error_text(v)));
+            }
+        }
+        ui.add_space(6.0);
+        ui.label("Downloads:");
+        ui.hyperlink_to("ffmpeg", "https://ffmpeg.org/download.html");
+        ui.hyperlink_to("COLMAP", "https://github.com/colmap/colmap/releases");
+        ui.hyperlink_to("Brush", "https://github.com/ArthurBrussee/brush/releases");
+    }
+}
+
+fn account_lines(ui: &mut egui::Ui, r: &AccountReport) {
+    match (r.remaining, &r.credits_error) {
+        (Some(n), _) => {
+            ui.label(format!("Remaining API credits: {n:.0}"));
+        }
+        (None, Some(e)) => {
+            ui.label(format!("Credit balance unavailable: {e}"));
+        }
+        (None, None) => {
+            ui.label("Credit balance unavailable.");
+        }
+    }
+    if let (Some(spent), Some(cap)) = (r.spent, r.cap) {
+        ui.label(format!(
+            "Spent by splatcraft: {spent} of a {cap} credit cap ({} left). \
+             Change the cap with SPLATCRAFT_MARBLE_CAP.",
+            r.headroom.unwrap_or(cap.saturating_sub(spent))
+        ));
+    }
+    if let Some(p) = &r.ledger_path {
+        ui.small(format!("Spend ledger: {p}"));
+    }
+}
+
+fn general_tab(ui: &mut egui::Ui) {
+    ui.heading("General");
+    let ctx = ui.ctx().clone();
+    let mut zoom = ctx.zoom_factor();
+    ui.horizontal(|ui| {
+        ui.label("UI zoom");
+        if ui
+            .add(egui::Slider::new(&mut zoom, 0.6..=2.5).step_by(0.05))
+            .changed()
+        {
+            ctx.set_zoom_factor(zoom);
+        }
+        if ui.button("Reset").clicked() {
+            ctx.set_zoom_factor(1.0);
+        }
+    });
+    ui.small("Ctrl + mouse wheel zooms the whole window too.");
+}
+
+fn llm_tab(ui: &mut egui::Ui) {
+    ui.heading("LLM");
+    ui.label("Not built yet (planned in Tier 9 of docs/TIERED_PLAN.md):");
+    ui.label("- Local: find installed Ollama and LM Studio models and pick one.");
+    ui.label("- Cloud: OpenAI, Anthropic, DeepSeek, OpenRouter or a custom endpoint, with the key stored like the World Labs key.");
+    ui.label("- A chat dock that can run splatcraft operations for you.");
+}
+
+fn data_tab(ui: &mut egui::Ui) {
+    ui.heading("Data");
+    for (var, meaning, default) in [
+        (
+            "SPLATCRAFT_DATA",
+            "data folder (worlds, jobs, ledger)",
+            "./data",
+        ),
+        (
+            "SPLATCRAFT_ROOT",
+            "folder that file paths must stay inside",
+            "not limited",
+        ),
+        ("SPLATCRAFT_TOOLS", "folder with DIY engines", "not set"),
+        (
+            "SPLATCRAFT_MARBLE_CAP",
+            "World Labs spend cap in credits",
+            "4500",
+        ),
+    ] {
+        let value = std::env::var(var).unwrap_or_else(|_| format!("{default} (default)"));
+        ui.label(format!("{var}: {value}"));
+        ui.small(meaning);
+    }
+    ui.small("These are environment variables; restart splatcraft after changing them.");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn account_report_reads_balance_and_ledger() {
+        let credits = json!({"success": true, "credits": {"remaining_credits": 7400.0}});
+        let ledger = json!({
+            "success": true, "spent_credits": 1500, "cap_credits": 4500,
+            "headroom_credits": 3000, "ledger": "data/marble-ledger.jsonl"
+        });
+        let r = AccountReport::from_values(&credits, &ledger);
+        assert_eq!(r.remaining, Some(7400.0));
+        assert_eq!(r.spent, Some(1500));
+        assert_eq!(r.headroom, Some(3000));
+        assert!(r.credits_error.is_none());
+    }
+
+    #[test]
+    fn account_report_keeps_the_credits_error() {
+        let credits = json!({"success": false, "error_type": "unauthorized", "error": "bad key"});
+        let ledger = json!({"success": true, "spent_credits": 0, "cap_credits": 4500, "headroom_credits": 4500});
+        let r = AccountReport::from_values(&credits, &ledger);
+        assert_eq!(r.remaining, None);
+        assert_eq!(r.credits_error.as_deref(), Some("unauthorized: bad key"));
+        assert_eq!(r.cap, Some(4500));
+    }
+
+    #[test]
+    fn key_state_never_carries_the_value() {
+        let status = json!({"success": true, "secrets": [
+            {"name": "worlds", "env": "WORLDLABS_API_KEY", "set": true, "source": "credential_store"}
+        ]});
+        let s = KeyState::from_status(&status);
+        assert_eq!(s.describe(), "Key set in the OS credential store.");
+        let env = json!({"success": true, "secrets": [
+            {"name": "worlds", "env": "WORLDLABS_API_KEY", "set": true, "source": "env"}
+        ]});
+        assert!(KeyState::from_status(&env)
+            .describe()
+            .contains("WORLDLABS_API_KEY"));
+        let none = json!({"success": true, "secrets": [{"name": "worlds", "set": false}]});
+        assert_eq!(KeyState::from_status(&none), KeyState::NotSet);
+    }
+
+    /// Renders the Settings window on one tab under one skin. No network and no
+    /// credential-store read: the key state and account are pinned.
+    fn snap(skin_id: skins::SkinId, tab: Tab, name: &str) {
+        let mut skin = SkinState {
+            app: "splatcraft-test".to_string(),
+            ..SkinState::default()
+        };
+        skin.skin = skin_id;
+        skin.decor = skin_id.recommended_decor();
+        skin.backdrop = skins::BackdropStyle::Solid;
+        skin.animate_backdrop = false;
+        let mut state = SettingsState {
+            tab,
+            key_state: Some(KeyState::Set {
+                source: "credential_store".to_string(),
+                env: "WORLDLABS_API_KEY".to_string(),
+            }),
+            account: Some(AccountReport {
+                remaining: Some(7400.0),
+                credits_error: None,
+                spent: Some(1500),
+                cap: Some(4500),
+                headroom: Some(3000),
+                ledger_path: Some("data/marble-ledger.jsonl".to_string()),
+            }),
+            ..SettingsState::default()
+        };
+        let mut harness = egui_kittest::Harness::builder()
+            .with_size(egui::vec2(760.0, 720.0))
+            .build_ui(move |ui| {
+                let ctx = ui.ctx().clone();
+                skin.apply_to_ctx(&ctx);
+                let _ = state.show(&ctx, &mut skin);
+            });
+        harness.run();
+        harness.snapshot(name);
+    }
+
+    /// Pixel test through wgpu. The PNGs are Mesa lavapipe renders on Linux;
+    /// the winops service session on Goliath cannot create a wgpu device, so
+    /// the test is skipped on Windows (same rule as devcraft).
+    #[test]
+    #[cfg_attr(windows, ignore = "needs a wgpu device; the goldens are Linux renders")]
+    fn snapshot_settings_dark_and_light() {
+        snap(
+            skins::SkinId::BattleConsole,
+            Tab::WorldLabs,
+            "settings_worldlabs_dark",
+        );
+        snap(
+            skins::SkinId::DaylightStudio,
+            Tab::WorldLabs,
+            "settings_worldlabs_light",
+        );
+        snap(
+            skins::SkinId::BattleConsole,
+            Tab::Appearance,
+            "settings_appearance_dark",
+        );
+        snap(
+            skins::SkinId::DaylightStudio,
+            Tab::Appearance,
+            "settings_appearance_light",
+        );
+    }
+
+    #[test]
+    fn settings_text_is_ascii() {
+        let src = include_str!("settings.rs");
+        assert!(src.is_ascii(), "settings.rs must stay ASCII (tofu guard)");
+    }
+}
