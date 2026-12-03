@@ -44,7 +44,7 @@ web-app credits. Every place that shows a balance must say so.
 |---|---|---|---|
 | `get_operation`, `/operations/{id}` | `status` | Have | - |
 | `wait_for_world` | `status` with wait | Have | - |
-| `/operations/{id}/stream` live progress | polling in CLI/MCP; app progress display to verify | Partial | 7 |
+| `/operations/{id}/stream` live progress | polling in CLI/MCP + background `Poll live (5s)` progress bar in Worlds panel | Have | 7 |
 | `list_worlds`, `/history/remote` (account-wide) | `list` | Have (pagination to verify) | 7 |
 | `/history` local | ledger + unified library panel | Partial | 7 |
 | `get_world`, `/worlds/{id}` | `get` | Have | - |
@@ -57,7 +57,7 @@ web-app credits. Every place that shows a balance must say so.
 | worldlabs-mcp | splatcraft today | Status | Tier |
 |---|---|---|---|
 | `/prompts` saved prompt library (list, save, delete) | `splat_prompts` / `splatcraft-cli prompts` (`<data>/prompts.json`) | Have | 7 |
-| `gallery_explore`, `/gallery`, `/gallery/search` (public worlds by tag: curated, stylized, realism, interior, hq, fantasy, sci-fi) | none | Missing | 7 |
+| `gallery_explore`, `/gallery`, `/gallery/search` (public worlds by tag: curated, stylized, realism, interior, hq, fantasy, sci-fi) | `worlds action=gallery` / `gallery_fetch` (CLI, MCP, Worlds panel) | Have | 7 |
 | `generate_world_prompt` (idea -> Marble-optimized prompt) | none | Missing | 9 |
 | `refine_with_local_llm`, `/llm/refine` | none | Missing | 9 |
 | `worldlabs_help` | Help dialogs + HELP.md, no World Labs topic | Partial | 10 |

@@ -17,6 +17,7 @@
 pub mod assets;
 pub mod client;
 pub mod error;
+pub mod gallery;
 pub mod ledger;
 pub mod request;
 

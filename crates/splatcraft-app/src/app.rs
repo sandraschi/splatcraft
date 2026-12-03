@@ -103,6 +103,8 @@ pub struct SplatApp {
     // Unified Library & Worlds panels.
     library: LibraryState,
     worlds: WorldsPanelState,
+    credit_chip_label: String,
+    credit_chip_rx: Option<std::sync::mpsc::Receiver<String>>,
     // Train panel.
     train_action: String,
     train_sfm: String,
@@ -176,6 +178,8 @@ impl Default for SplatApp {
             trellis_resolution: "512".to_string(),
             library: LibraryState::new(),
             worlds: WorldsPanelState::default(),
+            credit_chip_label: "Marble: check credits".to_string(),
+            credit_chip_rx: None,
             train_action: "plan".to_string(),
             train_sfm: "colmap".to_string(),
             train_video: String::new(),
@@ -468,13 +472,58 @@ impl SplatApp {
         }
     }
 
+    fn refresh_credit_chip(&mut self) {
+        self.credit_chip_label = "Marble: checking...".to_string();
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.credit_chip_rx = Some(rx);
+        std::thread::spawn(move || {
+            let label = match dispatch("worlds", &json!({"action": "account"})) {
+                Ok(v) => {
+                    let spent = v["ledger"]["spent_credits"].as_u64().unwrap_or(0);
+                    let cap = v["ledger"]["cap_credits"].as_u64().unwrap_or(4500);
+                    if let Some(rem) = v["credits"]["remaining_credits"]
+                        .as_f64()
+                        .or_else(|| v["credits"]["credits"].as_f64())
+                        .or_else(|| v["credits"]["balance"].as_f64())
+                    {
+                        format!("Marble: {rem:.0} cr (cap {spent}/{cap})")
+                    } else if v["key_set"] == true {
+                        format!("Marble: offline (cap {spent}/{cap})")
+                    } else {
+                        format!("Marble: no key (cap {spent}/{cap})")
+                    }
+                }
+                Err(_) => "Marble: check failed".to_string(),
+            };
+            let _ = tx.send(label);
+        });
+    }
+
+    fn tick_credit_chip(&mut self) {
+        if let Some(rx) = &self.credit_chip_rx {
+            if let Ok(label) = rx.try_recv() {
+                self.credit_chip_label = label;
+                self.credit_chip_rx = None;
+            }
+        }
+    }
+
     fn do_worlds_args(&mut self, action: &str, args: Value) {
         self.push_undo("worlds");
         match dispatch("worlds", &args) {
             Ok(v) => {
                 self.worlds.ingest_result(action, &v);
-                if action == "fetch" {
+                if action == "fetch" || action == "gallery_fetch" {
                     self.library.refresh();
+                }
+                if action == "gallery_fetch" {
+                    if let Some(p) = v.pointer("/result/path").and_then(Value::as_str) {
+                        self.path = p.to_string();
+                        self.pending_open = true;
+                    }
+                }
+                if action == "generate" && v["dry_run"] == false {
+                    self.refresh_credit_chip();
                 }
                 self.set_result("worlds", v);
             }
@@ -1283,6 +1332,12 @@ impl SplatApp {
                             let args = WorldsPanelState::fetch_args_for(&id, &self.worlds.dest);
                             self.do_worlds_args("fetch", args);
                         }
+                        WorldsUiEvent::GalleryFetch { url, name } => {
+                            self.do_worlds_args(
+                                "gallery_fetch",
+                                json!({"action": "gallery_fetch", "url": url, "name": name}),
+                            );
+                        }
                     });
                 }
                 if !self.result.is_empty() {
@@ -1593,12 +1648,20 @@ impl eframe::App for SplatApp {
         self.menu_bar(ui, frame);
         self.dialogs(ui.ctx(), frame);
 
+        self.tick_credit_chip();
         egui::Panel::bottom("statusbar").show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label("Status:");
                 ui.label(&self.status_text);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(format!("splatcraft v{}", splatcraft_core::VERSION));
+                    ui.separator();
+                    let resp = ui.small_button(&self.credit_chip_label).on_hover_text(
+                        "Click to refresh World Labs API credits (platform.worldlabs.ai; separate from web credits)",
+                    );
+                    if resp.clicked() {
+                        self.refresh_credit_chip();
+                    }
                 });
             });
         });

@@ -81,8 +81,10 @@ pub fn run<T: Transport>(args: &Value, make: impl FnOnce() -> Result<T>) -> Resu
         "fetch" => fetch(args, make),
         "list" => list(args, make),
         "delete" => delete_world(args, make),
+        "gallery" => gallery_browse(args),
+        "gallery_fetch" => gallery_fetch(args),
         other => Err(Error::Invalid(format!(
-            "unknown worlds action '{other}' (known: ledger, account, credits, generate, status, get, fetch, list, delete)"
+            "unknown worlds action '{other}' (known: ledger, account, credits, generate, status, get, fetch, list, delete, gallery, gallery_fetch)"
         ))),
     }
 }
@@ -461,6 +463,38 @@ fn delete_world<T: Transport>(args: &Value, make: impl FnOnce() -> Result<T>) ->
         "world_id": id,
         "deleted": true,
         "response": resp,
+    }))
+}
+
+fn gallery_browse(args: &Value) -> Result<Value> {
+    let tag = opt_str(args, "tag")?.unwrap_or("curated");
+    let page_size = args.get("page_size").and_then(Value::as_u64).unwrap_or(12);
+    let page_token = opt_str(args, "page_token")?;
+    let query = opt_str(args, "query")?;
+    let g = splat_worlds::gallery::browse(tag, page_size, page_token, query)?;
+    Ok(json!({
+        "success": true,
+        "tag": g["tag"],
+        "count": g["count"],
+        "next_page_token": g["next_page_token"],
+        "entries": g["entries"],
+    }))
+}
+
+fn gallery_fetch(args: &Value) -> Result<Value> {
+    let url = str_arg(args, "url")?;
+    let name = opt_str(args, "name")?
+        .or(opt_str(args, "world_id")?)
+        .unwrap_or("gallery_world");
+    let dest = match opt_str(args, "dest")? {
+        Some(d) if !d.trim().is_empty() => resolve(d)?,
+        _ => data_dir()?.join("worlds").join("gallery"),
+    };
+    let r = splat_worlds::gallery::download_public_spz(url, &dest, name, flag(args, "overwrite"))?;
+    Ok(json!({
+        "success": true,
+        "dest": dest.to_string_lossy(),
+        "result": r,
     }))
 }
 

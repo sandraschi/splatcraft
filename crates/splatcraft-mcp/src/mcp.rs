@@ -134,7 +134,9 @@ pub fn tools_list() -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "action": {"type": "string", "enum": ["ledger", "account", "credits", "generate", "status", "get", "fetch", "list", "delete"]},
+                    "action": {"type": "string", "enum": ["ledger", "account", "credits", "generate", "status", "get", "fetch", "list", "delete", "gallery", "gallery_fetch"]},
+                    "tag": {"type": "string", "enum": ["curated", "stylized", "realism", "interior", "hq", "fantasy", "sci-fi"], "default": "curated", "description": "Public gallery tag for action=gallery"},
+                    "query": {"type": "string", "description": "Optional search filter for action=gallery"},
                     "kind": {"type": "string", "enum": ["text", "image", "multi-image", "video"], "default": "text"},
                     "prompt": {"type": "string"},
                     "url": {"type": "string", "description": "Public https URL of the image or video"},

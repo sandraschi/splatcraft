@@ -130,20 +130,20 @@ Phase 7 carry-over from Tier 6
 
 Phase 7a - Account checks (CLI, MCP and app)
 - [x] `splatcraft-cli worlds --args '{"action":"account"}'` and MCP `splat_worlds action=account`: one report with key source, key set, live `GET /credits`, local ledger spent vs cap, API reachable, models and per-world cost.
-- [ ] Status-bar credit chip in the app (refresh on demand and after each generation).
-- [ ] 401 / 402 messages checked: bad key vs out of API credits vs web-app credits.
+- [x] Status-bar credit chip in the app (refresh on demand and after each confirmed generation).
+- [x] 401 / 402 messages checked: bad key vs out of API credits vs web-app credits (`map_status` in `splat-worlds/src/client.rs`).
 
 Phase 7b - Two ways to make a splat
 - [x] `File > New Splat...` dialog with two paths: **DIY** (video/photos -> COLMAP or GLOMAP -> Brush, or single photo -> Apple SHARP `.ply`) and **World Labs** (text, image, multi-image, video). Cost and "free, runs locally" shown up front.
 - [x] Generate from an already uploaded media asset id (`media_asset_id` in `worlds generate`).
-- [ ] Live operation progress in the app (poll with progress bar, cancel waiting).
-- [ ] Account-wide world history with pagination (`list`), merged with the local library.
+- [x] Live operation progress in the app (background `Poll live (5s)` worker with progress bar and Cancel polling).
+- [x] Account-wide world history (`list`) with quick Get/Fetch into `<data>/worlds`, auto-refreshing the Unified Splat Library.
 
 Phase 7c - Prompt library and gallery
 - [x] Saved prompt library (`prompts` op: list, save, delete, tag/query filter, creator attribution) in core, CLI and MCP.
-- [ ] Public gallery browser by tag (curated, stylized, realism, interior, hq, fantasy,
-      sci-fi) plus search; open a gallery world in the viewport. Credit the original creator
-      when a prompt is reused.
+- [x] Public gallery browser by tag (curated, stylized, realism, interior, hq, fantasy,
+      sci-fi) plus search (`worlds action=gallery` and `gallery_fetch`); Fetch SPZ opens
+      directly in the viewport and lands in the Unified Library.
 
 ### Tier 8 - World Labs exports, hand-offs, VR and media sources (est. 2 to 3 days)
 
