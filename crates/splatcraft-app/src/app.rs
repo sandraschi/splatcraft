@@ -25,6 +25,7 @@ enum ActiveDialog {
     LicensesNotices,
     About,
     Settings,
+    NewSplat,
 }
 
 /// Undo entry: restores the path fields and the last result text.
@@ -37,6 +38,7 @@ struct UndoEntry {
 }
 
 use crate::panels::library::{self, LibraryState};
+use crate::panels::new_splat::{self, NewSplatChoice};
 use crate::panels::worlds::{self, WorldsPanelState, WorldsUiEvent};
 use crate::settings::{SettingsEvent, SettingsState, Tab as SettingsTab};
 
@@ -103,6 +105,7 @@ pub struct SplatApp {
     worlds: WorldsPanelState,
     // Train panel.
     train_action: String,
+    train_sfm: String,
     train_video: String,
     train_images: String,
     train_dataset: String,
@@ -174,6 +177,7 @@ impl Default for SplatApp {
             library: LibraryState::new(),
             worlds: WorldsPanelState::default(),
             train_action: "plan".to_string(),
+            train_sfm: "colmap".to_string(),
             train_video: String::new(),
             train_images: String::new(),
             train_dataset: String::new(),
@@ -524,6 +528,12 @@ impl SplatApp {
                         Value::String(self.train_name.trim().to_string()),
                     );
                 }
+                if !self.train_sfm.trim().is_empty() {
+                    args.insert(
+                        "sfm".to_string(),
+                        Value::String(self.train_sfm.trim().to_string()),
+                    );
+                }
                 if self.overwrite {
                     args.insert("overwrite".to_string(), Value::Bool(true));
                 }
@@ -644,6 +654,10 @@ impl SplatApp {
         egui::Panel::top("top_menubar").show(ui, |ui| {
             egui::MenuBar::new().ui(ui, |ui| {
                 ui.menu_button("File", |ui| {
+                    if ui.button("New Splat... (DIY / World Labs)").clicked() {
+                        self.active_dialog = Some(ActiveDialog::NewSplat);
+                        ui.close();
+                    }
                     if ui.button("New Synthetic Scene...").clicked() {
                         self.status_text = "File: fill Synth panel, then Run synth".to_string();
                         ui.close();
@@ -1217,6 +1231,14 @@ impl SplatApp {
                                         );
                                     }
                                 });
+                            ui.label("sfm");
+                            egui::ComboBox::from_id_salt("train_sfm")
+                                .selected_text(self.train_sfm.clone())
+                                .show_ui(ui, |ui| {
+                                    for s in ["colmap", "glomap"] {
+                                        ui.selectable_value(&mut self.train_sfm, s.to_string(), s);
+                                    }
+                                });
                         });
                         ui.label("video path (exactly one of video / images / dataset):");
                         ui.text_edit_singleline(&mut self.train_video);
@@ -1470,6 +1492,44 @@ impl SplatApp {
         {
             self.active_dialog = None;
         }
+        if dlg == Some(ActiveDialog::NewSplat) {
+            match new_splat::show(ctx) {
+                NewSplatChoice::None => {}
+                NewSplatChoice::Close => self.active_dialog = None,
+                NewSplatChoice::DiyTrainVideoOrPhotos { use_glomap } => {
+                    self.show_inspector = true;
+                    self.show_train = true;
+                    self.train_action = "plan".to_string();
+                    self.train_sfm = if use_glomap { "glomap" } else { "colmap" }.to_string();
+                    self.status_text =
+                        format!("DIY Track: Training Jobs ready (sfm={})", self.train_sfm);
+                    self.active_dialog = None;
+                }
+                NewSplatChoice::DiySharpPhoto => {
+                    self.show_inspector = true;
+                    self.show_engines = true;
+                    self.status_text =
+                        "DIY Track: run `splatcraft-cli sharp --args '{\"action\":\"plan\",\"image\":\"photo.jpg\"}'` (Apple ml-sharp)"
+                            .to_string();
+                    self.active_dialog = None;
+                }
+                NewSplatChoice::WorldLabs { kind } => {
+                    self.show_inspector = true;
+                    self.show_worlds = true;
+                    self.worlds.action = "generate".to_string();
+                    self.worlds.kind = kind.to_string();
+                    self.status_text =
+                        format!("World Labs Track: Marble Worlds ready (kind={kind}, dry run)");
+                    self.active_dialog = None;
+                }
+                NewSplatChoice::OpenSettingsWorldLabs => {
+                    self.open_settings(SettingsTab::WorldLabs);
+                }
+                NewSplatChoice::OpenSettingsEngines => {
+                    self.open_settings(SettingsTab::Engines);
+                }
+            }
+        }
     }
 
     /// Opens the Settings window on `tab` (Ctrl+, opens General).
@@ -1591,13 +1651,15 @@ pub fn run_smoke_checks() -> Result<Vec<String>, String> {
     lines.push(format!("status: version {}", st["version"]));
     // Menu dispatch parity: every documented op must exist on the bus.
     let ops_arr = st["ops"].as_array().ok_or("status ops missing")?;
-    if ops_arr.len() < 15 {
+    if ops_arr.len() < 18 {
         return Err(format!(
-            "menu parity: expected 15 ops, got {}",
+            "menu parity: expected 18 ops, got {}",
             ops_arr.len()
         ));
     }
-    for name in ["library", "mesh", "recolor", "recipe", "trellis"] {
+    for name in [
+        "library", "prompts", "settings", "sharp", "mesh", "recolor", "recipe", "trellis",
+    ] {
         if !ops_arr.iter().any(|v| v.as_str() == Some(name)) {
             return Err(format!("menu parity: missing {name}"));
         }

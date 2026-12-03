@@ -126,27 +126,21 @@ Phase 6b - Settings window (replaces the Preferences dialog, `Ctrl+,`)
 ### Tier 7 - World Labs core parity: account, generation, history, prompts, gallery (est. 1 day)
 
 Phase 7 carry-over from Tier 6
-- [ ] Settings file read by core: editable spend cap, `SPLATCRAFT_TOOLS` folder picker, engine
-      versions in the DIY Engines tab.
+- [x] Settings file read by core (`settings` op, `<data>/settings.json`): editable `marble_cap` and `tools_dir` (env vars still override). Remaining: folder picker + engine version numbers in the DIY Engines tab.
 
 Phase 7a - Account checks (CLI, MCP and app)
-- [ ] `splatcraft-cli worlds account`: one report with key source, key valid (live call),
-      remaining API credits (`GET /credits`), local ledger spent vs cap, API reachable,
-      models and per-world cost. `--json` for scripts.
-- [ ] MCP: `splat_worlds action=account` returning the same report.
+- [x] `splatcraft-cli worlds --args '{"action":"account"}'` and MCP `splat_worlds action=account`: one report with key source, key set, live `GET /credits`, local ledger spent vs cap, API reachable, models and per-world cost.
 - [ ] Status-bar credit chip in the app (refresh on demand and after each generation).
 - [ ] 401 / 402 messages checked: bad key vs out of API credits vs web-app credits.
 
 Phase 7b - Two ways to make a splat
-- [ ] `File > New Splat...` dialog with two paths: **DIY** (video, photo folder or COLMAP
-      dataset -> train) and **World Labs** (text, image, multi-image, video). Cost and
-      "free, runs locally" shown up front.
-- [ ] Generate from an already uploaded media asset id (`generate_world_from_media_asset`).
+- [x] `File > New Splat...` dialog with two paths: **DIY** (video/photos -> COLMAP or GLOMAP -> Brush, or single photo -> Apple SHARP `.ply`) and **World Labs** (text, image, multi-image, video). Cost and "free, runs locally" shown up front.
+- [x] Generate from an already uploaded media asset id (`media_asset_id` in `worlds generate`).
 - [ ] Live operation progress in the app (poll with progress bar, cancel waiting).
 - [ ] Account-wide world history with pagination (`list`), merged with the local library.
 
 Phase 7c - Prompt library and gallery
-- [ ] Saved prompt library (list, save, delete, reuse) in app, CLI and MCP.
+- [x] Saved prompt library (`prompts` op: list, save, delete, tag/query filter, creator attribution) in core, CLI and MCP.
 - [ ] Public gallery browser by tag (curated, stylized, realism, interior, hq, fantasy,
       sci-fi) plus search; open a gallery world in the viewport. Credit the original creator
       when a prompt is reused.

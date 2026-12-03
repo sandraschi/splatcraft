@@ -16,6 +16,7 @@ pub struct WorldsPanelState {
     pub model: String,
     pub url: String,
     pub file: String,
+    pub media_asset_id: String,
     pub multi_images_raw: String,
     pub operation_id: String,
     pub world_id: String,
@@ -34,6 +35,7 @@ impl Default for WorldsPanelState {
             model: "marble-1.1".to_string(),
             url: String::new(),
             file: String::new(),
+            media_asset_id: String::new(),
             multi_images_raw: String::new(),
             operation_id: String::new(),
             world_id: String::new(),
@@ -90,6 +92,12 @@ impl WorldsPanelState {
                     args.insert(
                         "file".to_string(),
                         Value::String(self.file.trim().to_string()),
+                    );
+                }
+                if !self.media_asset_id.trim().is_empty() {
+                    args.insert(
+                        "media_asset_id".to_string(),
+                        Value::String(self.media_asset_id.trim().to_string()),
                     );
                 }
                 if self.kind.trim() == "multi-image" && !self.multi_images_raw.trim().is_empty() {
@@ -205,7 +213,8 @@ pub fn show(ui: &mut egui::Ui, state: &mut WorldsPanelState) -> WorldsUiEvent {
             .selected_text(state.action.clone())
             .show_ui(ui, |ui| {
                 for a in [
-                    "ledger", "credits", "list", "get", "generate", "status", "fetch", "delete",
+                    "ledger", "account", "credits", "list", "get", "generate", "status", "fetch",
+                    "delete",
                 ] {
                     ui.selectable_value(&mut state.action, a.to_string(), a);
                 }
@@ -235,10 +244,12 @@ pub fn show(ui: &mut egui::Ui, state: &mut WorldsPanelState) -> WorldsUiEvent {
             ui.label("prompt:");
             ui.text_edit_singleline(&mut state.prompt);
             if matches!(state.kind.as_str(), "image" | "video") {
-                ui.label("https url (or local file below):");
+                ui.label("https url (or local file / media_asset_id below):");
                 ui.text_edit_singleline(&mut state.url);
                 ui.label("local file:");
                 ui.text_edit_singleline(&mut state.file);
+                ui.label("or existing media_asset_id:");
+                ui.text_edit_singleline(&mut state.media_asset_id);
             } else if state.kind == "multi-image" {
                 ui.label("multi_images JSON ([{\"azimuth\":0,\"url\":\"https://...\"}, ...]):");
                 ui.text_edit_multiline(&mut state.multi_images_raw);

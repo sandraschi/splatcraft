@@ -21,8 +21,8 @@ web-app credits. Every place that shows a balance must say so.
 |---|---|---|---|
 | `GET /credits` live balance | `splat_worlds action=credits`, `client.credits()` | Have | - |
 | Local credit tally | ledger (`action=ledger`, spend vs cap, default cap 4500) | Have | - |
-| One-shot account check (key source, key valid, balance, spent vs cap, API reachable, models and prices) | split over credits + ledger | Missing | 7 |
-| `/settings/...` key entry in the UI | CLI only: `splatcraft-cli secret set worlds` | Missing | 6 |
+| One-shot account check (key source, key valid, balance, spent vs cap, API reachable, models and prices) | `splat_worlds action=account`, Worlds panel `account` | Have | 7 |
+| `/settings/...` key entry in the UI | Settings > World Labs tab (`craft-secrets`) | Have | 6 |
 | 401 / 402 messages (web credits vs API credits) | `map_status` in client.rs | Have (wording to check) | 7 |
 
 ## Generation
@@ -34,7 +34,7 @@ web-app credits. Every place that shows a balance must say so.
 | `generate_world_from_multi_image` | `generate` multi-image | Have | - |
 | `generate_world_from_video`, `/generate/video` | `generate` kind video | Have | - |
 | `upload_and_generate`, `prepare_media_upload`, `/generate/upload` | `client.upload()` via `media-assets:prepare_upload` | Have | - |
-| `generate_world_from_media_asset`, `/media-assets/{id}` | none (re-use an uploaded asset id) | Missing | 7 |
+| `generate_world_from_media_asset`, `/media-assets/{id}` | `generate` with `media_asset_id` (CLI, MCP, Worlds panel) | Have | 7 |
 | Model choice `marble-1.1` / `marble-1.1-plus` | worlds panel combo | Have | - |
 | Spend guard | dry run unless `confirm_spend=true`, cumulative cap | Have | - |
 
@@ -56,7 +56,7 @@ web-app credits. Every place that shows a balance must say so.
 
 | worldlabs-mcp | splatcraft today | Status | Tier |
 |---|---|---|---|
-| `/prompts` saved prompt library (list, save, delete) | none | Missing | 7 |
+| `/prompts` saved prompt library (list, save, delete) | `splat_prompts` / `splatcraft-cli prompts` (`<data>/prompts.json`) | Have | 7 |
 | `gallery_explore`, `/gallery`, `/gallery/search` (public worlds by tag: curated, stylized, realism, interior, hq, fantasy, sci-fi) | none | Missing | 7 |
 | `generate_world_prompt` (idea -> Marble-optimized prompt) | none | Missing | 9 |
 | `refine_with_local_llm`, `/llm/refine` | none | Missing | 9 |
