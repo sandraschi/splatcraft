@@ -98,6 +98,7 @@ pub fn tools_list() -> Value {
                     "max_splats": {"type": "integer", "minimum": 10000, "maximum": 20000000, "default": 2000000},
                     "sh_degree": {"type": "integer", "minimum": 0, "maximum": 3, "default": 3},
                     "quality": {"type": "string", "enum": ["low", "medium", "high", "extreme"], "default": "medium", "description": "COLMAP reconstruction quality"},
+                    "sfm": {"type": "string", "enum": ["colmap", "glomap"], "default": "colmap", "description": "SfM solver: colmap (default) or glomap (fast global mapper)"},
                     "job_id": {"type": "string"},
                     "lines": {"type": "integer", "default": 15, "description": "Log lines to return"},
                     "limit": {"type": "integer", "default": 10}
@@ -133,11 +134,12 @@ pub fn tools_list() -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "action": {"type": "string", "enum": ["ledger", "credits", "generate", "status", "get", "fetch", "list", "delete"]},
+                    "action": {"type": "string", "enum": ["ledger", "account", "credits", "generate", "status", "get", "fetch", "list", "delete"]},
                     "kind": {"type": "string", "enum": ["text", "image", "multi-image", "video"], "default": "text"},
                     "prompt": {"type": "string"},
                     "url": {"type": "string", "description": "Public https URL of the image or video"},
                     "file": {"type": "string", "description": "Local image or video to upload (100 MB max)"},
+                    "media_asset_id": {"type": "string", "description": "Reuse an existing uploaded Marble media_asset_id"},
                     "multi_images": {
                         "type": "array",
                         "description": "For kind=multi-image: 2-16 items with {azimuth: 0..360, url|file}",
@@ -186,6 +188,55 @@ pub fn tools_list() -> Value {
                     "dirs": {"type": "array", "items": {"type": "string"}, "description": "Optional extra directories to scan"},
                     "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 100}
                 }
+            }
+        }));
+        tools.push(json!({
+            "name": "splat_prompts",
+            "description": "Manage saved World Labs / splat prompt library (<data>/prompts.json). action: list (optional query/tag), save (name, prompt, optional kind/model/tags/credit_author), delete (id).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["list", "save", "delete"], "default": "list"},
+                    "id": {"type": "string"},
+                    "name": {"type": "string"},
+                    "prompt": {"type": "string"},
+                    "kind": {"type": "string", "default": "text"},
+                    "model": {"type": "string", "default": "marble-1.1"},
+                    "tags": {"type": "array", "items": {"type": "string"}},
+                    "credit_author": {"type": "string"},
+                    "query": {"type": "string"},
+                    "tag": {"type": "string"}
+                }
+            }
+        }));
+        tools.push(json!({
+            "name": "splat_settings",
+            "description": "Read or update persisted splatcraft settings (<data>/settings.json): marble_cap and tools_dir. Environment variables still override stored values. API keys are never stored here.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["get", "set"], "default": "get"},
+                    "marble_cap": {"type": ["integer", "null"]},
+                    "tools_dir": {"type": ["string", "null"]}
+                }
+            }
+        }));
+        tools.push(json!({
+            "name": "splat_sharp",
+            "description": "One photo to a native 3DGS .ply splat in <1s via Apple ml-sharp (SHARP). action: plan, start, status, log, cancel, list. Free and local (no API credits).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["plan", "start", "status", "log", "cancel", "list"]},
+                    "image": {"type": "string", "description": "Input photo (.png, .jpg, .jpeg, .webp, .heic)"},
+                    "output": {"type": "string", "description": "Output .ply or .spz (defaults beside image as <stem>.sharp.ply)"},
+                    "device": {"type": "string", "enum": ["cuda", "mps", "cpu", "default"], "default": "cuda"},
+                    "overwrite": {"type": "boolean", "default": false},
+                    "job_id": {"type": "string"},
+                    "lines": {"type": "integer"},
+                    "limit": {"type": "integer"}
+                },
+                "required": ["action"]
             }
         }));
         tools.push(json!({
@@ -260,7 +311,10 @@ fn op_for(tool: &str) -> Option<&'static str> {
         "splat_render" => Some("render"),
         "splat_worlds" => Some("worlds"),
         "splat_library" => Some("library"),
+        "splat_prompts" => Some("prompts"),
+        "splat_settings" => Some("settings"),
         "splat_train" => Some("train"),
+        "splat_sharp" => Some("sharp"),
         "splat_engine_status" => Some("engine_status"),
         "splat_synth" => Some("synth"),
         "splat_mesh" => Some("mesh"),
@@ -372,6 +426,9 @@ mod tests {
                 "splat_synth",
                 "splat_worlds",
                 "splat_library",
+                "splat_prompts",
+                "splat_settings",
+                "splat_sharp",
                 "splat_mesh",
                 "splat_recolor",
                 "splat_recipe",

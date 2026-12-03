@@ -93,6 +93,21 @@ enum Cmd {
         #[arg(long, default_value = "{}")]
         args: String,
     },
+    /// Saved prompt library (`list`, `save`, `delete`).
+    Prompts {
+        #[arg(long, default_value = "{}")]
+        args: String,
+    },
+    /// Persisted settings (`get`, `set` for marble_cap and tools_dir).
+    Settings {
+        #[arg(long, default_value = "{}")]
+        args: String,
+    },
+    /// One photo to a native 3DGS .ply splat via Apple ml-sharp (SHARP).
+    Sharp {
+        #[arg(long)]
+        args: String,
+    },
     /// Video, images or dataset to splat as a detached job. Takes the
     /// splat_train arguments as JSON (inline or @file.json), e.g.
     /// '{"action":"plan","video":"clip.mp4","output":"out.spz"}'.
@@ -324,6 +339,36 @@ fn main() {
         },
         Cmd::Library { args } => match read_steps(&args) {
             Ok(v) => run("library", v),
+            Err(e) => {
+                println!(
+                    "{}",
+                    json!({"success": false, "error": format!("--args is not valid JSON ({e}); use @file.json to avoid shell quoting"), "error_type": "invalid"})
+                );
+                1
+            }
+        },
+        Cmd::Prompts { args } => match read_steps(&args) {
+            Ok(v) => run("prompts", v),
+            Err(e) => {
+                println!(
+                    "{}",
+                    json!({"success": false, "error": format!("--args is not valid JSON ({e}); use @file.json to avoid shell quoting"), "error_type": "invalid"})
+                );
+                1
+            }
+        },
+        Cmd::Settings { args } => match read_steps(&args) {
+            Ok(v) => run("settings", v),
+            Err(e) => {
+                println!(
+                    "{}",
+                    json!({"success": false, "error": format!("--args is not valid JSON ({e}); use @file.json to avoid shell quoting"), "error_type": "invalid"})
+                );
+                1
+            }
+        },
+        Cmd::Sharp { args } => match read_steps(&args) {
+            Ok(v) => run("sharp", v),
             Err(e) => {
                 println!(
                     "{}",

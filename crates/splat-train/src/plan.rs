@@ -162,6 +162,8 @@ pub struct Params {
     pub max_splats: u32,
     pub sh_degree: u32,
     pub quality: String,
+    /// Structure-from-Motion backend: `"colmap"` (default) or `"glomap"`.
+    pub sfm: String,
 }
 
 impl Params {
@@ -183,6 +185,9 @@ impl Params {
                 "quality must be low, medium, high or extreme".into(),
             ));
         }
+        if !["colmap", "glomap"].contains(&self.sfm.as_str()) {
+            return Err(TrainError::Invalid("sfm must be colmap or glomap".into()));
+        }
         Ok(())
     }
 }
@@ -192,6 +197,7 @@ pub struct Tools {
     pub ffmpeg: Option<PathBuf>,
     pub ffprobe: Option<PathBuf>,
     pub colmap: Option<PathBuf>,
+    pub glomap: Option<PathBuf>,
     pub brush: Option<PathBuf>,
 }
 
@@ -375,6 +381,86 @@ fn colmap_stage(
     ])
 }
 
+fn glomap_stages(
+    colmap: &Path,
+    glomap: &Path,
+    ws: &Path,
+    video: bool,
+    notes: &mut Vec<String>,
+) -> Vec<Stage> {
+    let db = ws.join("database.db");
+    let images = ws.join("images");
+    let sparse = ws.join("sparse");
+    let matcher = if video {
+        "sequential_matcher"
+    } else {
+        "exhaustive_matcher"
+    };
+    notes.push(format!(
+        "sfm: using COLMAP feature_extractor + {matcher} + GLOMAP global mapper"
+    ));
+    vec![
+        Stage {
+            name: "mkdir_sparse".into(),
+            kind: Kind::Mkdir(sparse.clone()),
+            timeout_secs: TIMEOUT_LOCAL,
+        },
+        Stage {
+            name: "colmap_features".into(),
+            kind: Kind::Exec {
+                program: colmap.to_path_buf(),
+                args: vec![
+                    "feature_extractor".into(),
+                    "--database_path".into(),
+                    s(&db),
+                    "--image_path".into(),
+                    s(&images),
+                    "--ImageReader.single_camera".into(),
+                    "1".into(),
+                ],
+            },
+            timeout_secs: TIMEOUT_COLMAP,
+        },
+        Stage {
+            name: "colmap_matcher".into(),
+            kind: Kind::Exec {
+                program: colmap.to_path_buf(),
+                args: vec![matcher.into(), "--database_path".into(), s(&db)],
+            },
+            timeout_secs: TIMEOUT_COLMAP,
+        },
+        Stage {
+            name: "glomap_mapper".into(),
+            kind: Kind::Exec {
+                program: glomap.to_path_buf(),
+                args: vec![
+                    "mapper".into(),
+                    "--database_path".into(),
+                    s(&db),
+                    "--image_path".into(),
+                    s(&images),
+                    "--output_path".into(),
+                    s(&sparse),
+                ],
+            },
+            timeout_secs: TIMEOUT_COLMAP,
+        },
+        Stage {
+            name: "check_sparse".into(),
+            kind: Kind::Require {
+                any_of: vec![
+                    sparse.join("0").join("images.bin"),
+                    sparse.join("0").join("images.txt"),
+                ],
+                hint: "GLOMAP produced no sparse model. Check image overlap and sharpness, \
+                       or retry with sfm=colmap."
+                    .into(),
+            },
+            timeout_secs: TIMEOUT_LOCAL,
+        },
+    ]
+}
+
 fn brush_stage(
     brush: &Path,
     flags: &BrushFlags,
@@ -470,9 +556,18 @@ pub fn plan(p: &Params, tools: &Tools, probe: &dyn Probe) -> Result<Plan> {
                 },
                 timeout_secs: TIMEOUT_LOCAL,
             });
-            stages.extend(colmap_stage(
-                colmap, ws, &p.quality, false, probe, &mut notes,
-            )?);
+            if p.sfm == "glomap" {
+                let glomap = need(
+                    &tools.glomap,
+                    "glomap",
+                    "Install GLOMAP from https://github.com/colmap/glomap (or use sfm=colmap)",
+                )?;
+                stages.extend(glomap_stages(colmap, glomap, ws, false, &mut notes));
+            } else {
+                stages.extend(colmap_stage(
+                    colmap, ws, &p.quality, false, probe, &mut notes,
+                )?);
+            }
             ws.clone()
         }
         Source::Video(video) => {
@@ -547,9 +642,18 @@ pub fn plan(p: &Params, tools: &Tools, probe: &dyn Probe) -> Result<Plan> {
                 },
                 timeout_secs: TIMEOUT_FFMPEG,
             });
-            stages.extend(colmap_stage(
-                colmap, ws, &p.quality, true, probe, &mut notes,
-            )?);
+            if p.sfm == "glomap" {
+                let glomap = need(
+                    &tools.glomap,
+                    "glomap",
+                    "Install GLOMAP from https://github.com/colmap/glomap (or use sfm=colmap)",
+                )?;
+                stages.extend(glomap_stages(colmap, glomap, ws, true, &mut notes));
+            } else {
+                stages.extend(colmap_stage(
+                    colmap, ws, &p.quality, true, probe, &mut notes,
+                )?);
+            }
             ws.clone()
         }
     };
@@ -584,6 +688,7 @@ mod tests {
             max_splats: 1_000_000,
             sh_degree: 3,
             quality: "medium".into(),
+            sfm: "colmap".into(),
         }
     }
 
@@ -592,6 +697,7 @@ mod tests {
             ffmpeg: Some("/t/ffmpeg".into()),
             ffprobe: Some("/t/ffprobe".into()),
             colmap: Some("/t/colmap".into()),
+            glomap: Some("/t/glomap".into()),
             brush: Some("/t/brush".into()),
         }
     }

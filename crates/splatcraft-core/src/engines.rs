@@ -28,6 +28,12 @@ const ENGINES: &[(&str, &str, &[&str], &str)] = &[
         "structure from motion for video or image input",
     ),
     (
+        "glomap",
+        "SPLATCRAFT_GLOMAP",
+        &["glomap"],
+        "fast global SfM (10-100x faster than incremental COLMAP mapper)",
+    ),
+    (
         "ffmpeg",
         "SPLATCRAFT_FFMPEG",
         &["ffmpeg"],
@@ -56,6 +62,7 @@ pub fn engine_status() -> Value {
             None => json!({"engine": name, "status": "down", "searched": bins, "override": var, "purpose": purpose}),
         })
         .collect();
+    engines.push(crate::sharp::sharp_engine());
     engines.push(crate::trellis::trellis_engine());
     let up = engines.iter().filter(|e| e["status"] == "up").count();
     json!({
@@ -78,7 +85,12 @@ mod tests {
     fn status_shape() {
         let v = engine_status();
         assert_eq!(v["success"], true);
-        assert_eq!(v["total"], ENGINES.len() + 1);
+        assert_eq!(v["total"], ENGINES.len() + 2);
+        assert!(v["engines"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["engine"] == "sharp"));
         assert!(v["engines"]
             .as_array()
             .unwrap()

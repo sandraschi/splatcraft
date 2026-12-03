@@ -30,11 +30,10 @@ impl From<TrainError> for Error {
 }
 
 pub fn tools_dir() -> Option<PathBuf> {
-    let raw = std::env::var("SPLATCRAFT_TOOLS")
-        .ok()
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "tools".to_string());
-    resolve(&raw).ok()
+    if let (Some(dir), _) = crate::settings::effective_tools_dir() {
+        return resolve(&dir.to_string_lossy()).ok().or(Some(dir));
+    }
+    resolve("tools").ok()
 }
 
 pub fn find_tools() -> Tools {
@@ -44,6 +43,7 @@ pub fn find_tools() -> Tools {
         ffmpeg: locate("SPLATCRAFT_FFMPEG", &["ffmpeg"], d),
         ffprobe: locate("SPLATCRAFT_FFPROBE", &["ffprobe"], d),
         colmap: locate("SPLATCRAFT_COLMAP", &["colmap"], d),
+        glomap: locate("SPLATCRAFT_GLOMAP", &["glomap"], d),
         brush: locate(
             "SPLATCRAFT_BRUSH",
             &["brush", "brush_app", "brush-app", "brush-cli"],
@@ -178,6 +178,7 @@ fn params_from(args: &Value, data: &Path) -> Result<(Params, String, &'static st
         max_splats: uint(args, "max_splats", 2_000_000)?,
         sh_degree: uint(args, "sh_degree", 3)?,
         quality: opt_str(args, "quality")?.unwrap_or("medium").to_string(),
+        sfm: opt_str(args, "sfm")?.unwrap_or("colmap").to_string(),
     };
     Ok((params, name, kind))
 }
