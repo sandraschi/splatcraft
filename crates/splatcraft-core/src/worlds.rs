@@ -12,7 +12,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 use splat_worlds::assets::{self, Which};
 use splat_worlds::client::{HttpTransport, Marble, Transport};
-use splat_worlds::ledger::{check_cap, Ledger, DEFAULT_CAP};
+use splat_worlds::ledger::{check_cap, Ledger};
 use splat_worlds::request::{
     estimate_credits, GenerateRequest, Kind, MultiImageItem, Source, DEFAULT_MODEL,
 };
@@ -46,10 +46,7 @@ pub(crate) fn data_dir() -> Result<PathBuf> {
 }
 
 fn cap() -> u64 {
-    std::env::var("SPLATCRAFT_MARBLE_CAP")
-        .ok()
-        .and_then(|s| s.trim().parse().ok())
-        .unwrap_or(DEFAULT_CAP)
+    crate::settings::effective_marble_cap().0
 }
 
 fn opt_str<'a>(args: &'a Value, key: &str) -> Result<Option<&'a str>> {
@@ -76,6 +73,7 @@ pub fn run<T: Transport>(args: &Value, make: impl FnOnce() -> Result<T>) -> Resu
     let action = str_arg(args, "action")?;
     match action {
         "ledger" => ledger_view(),
+        "account" => account_view(make),
         "generate" => generate(args, make),
         "credits" => Ok(json!({"success": true, "credits": Marble { t: make()? }.credits()?})),
         "status" => status(args, make),
@@ -84,9 +82,49 @@ pub fn run<T: Transport>(args: &Value, make: impl FnOnce() -> Result<T>) -> Resu
         "list" => list(args, make),
         "delete" => delete_world(args, make),
         other => Err(Error::Invalid(format!(
-            "unknown worlds action '{other}' (known: ledger, credits, generate, status, get, fetch, list, delete)"
+            "unknown worlds action '{other}' (known: ledger, account, credits, generate, status, get, fetch, list, delete)"
         ))),
     }
+}
+
+fn account_view<T: Transport>(make: impl FnOnce() -> Result<T>) -> Result<Value> {
+    let key_status = crate::secrets::status().unwrap_or_default();
+    let key_row = key_status["secrets"]
+        .as_array()
+        .and_then(|a| a.iter().find(|r| r["name"] == "worlds"));
+    let key_set = key_row.and_then(|r| r["set"].as_bool()).unwrap_or(false);
+    let key_source = key_row.and_then(|r| r["source"].as_str());
+
+    let l = Ledger::in_dir(&data_dir()?);
+    let spent = l.spent()?;
+    let (cap_val, cap_source) = crate::settings::effective_marble_cap();
+
+    let (api_reachable, credits_val, credits_error) =
+        match make().and_then(|t| Ok(Marble { t }.credits()?)) {
+            Ok(c) => (true, Some(c), None),
+            Err(e) => (false, None, Some(e.to_string())),
+        };
+
+    Ok(json!({
+        "success": true,
+        "key_set": key_set,
+        "key_source": key_source,
+        "api_reachable": api_reachable,
+        "credits": credits_val,
+        "credits_error": credits_error,
+        "ledger": {
+            "path": l.path().to_string_lossy(),
+            "spent_credits": spent,
+            "cap_credits": cap_val,
+            "cap_source": cap_source,
+            "headroom_credits": cap_val.saturating_sub(spent),
+        },
+        "models": [
+            {"id": "marble-1.1", "est_credits": 1500},
+            {"id": "marble-1.1-plus", "est_credits": 1500, "note": "+300 per dynamic cube"}
+        ],
+        "note": "World Labs API credits (platform.worldlabs.ai) are separate from marble.worldlabs.ai web-app credits.",
+    }))
 }
 
 fn ledger_view() -> Result<Value> {
@@ -176,15 +214,22 @@ fn build_request(args: &Value) -> Result<(GenerateRequest, PendingUploads)> {
     };
     let url = opt_str(args, "url")?;
     let file = opt_str(args, "file")?;
-    if url.is_some() && file.is_some() {
-        return Err(Error::Invalid("give either url or file, not both".into()));
+    let media_asset_id = opt_str(args, "media_asset_id")?;
+    let src_count = usize::from(url.is_some())
+        + usize::from(file.is_some())
+        + usize::from(media_asset_id.is_some());
+    if src_count > 1 {
+        return Err(Error::Invalid(
+            "give at most one of url, file, or media_asset_id".into(),
+        ));
     }
-    let (source, single) = match (url, file) {
-        (Some(u), None) => (Source::Uri(u.to_string()), None),
-        (None, Some(f)) => (
+    let (source, single) = match (url, file, media_asset_id) {
+        (Some(u), None, None) => (Source::Uri(u.to_string()), None),
+        (None, Some(f), None) => (
             Source::MediaAsset("pending-upload".into()),
             Some(validate_upload_file(f)?),
         ),
+        (None, None, Some(id)) => (Source::MediaAsset(id.to_string()), None),
         _ => (Source::None, None),
     };
     let (multi_images, multi) = parse_multi_images(args)?;

@@ -13,8 +13,11 @@ pub mod error;
 pub mod library;
 pub mod ops;
 pub mod paths;
+pub mod prompts;
 pub mod render;
 pub mod secrets;
+pub mod settings;
+pub mod sharp;
 pub mod studio;
 pub mod train;
 pub mod trellis;
@@ -52,7 +55,10 @@ pub const OPS: &[&str] = &[
     "render",
     "worlds",
     "library",
+    "prompts",
+    "settings",
     "train",
+    "sharp",
     "mesh",
     "recolor",
     "recipe",
@@ -72,7 +78,10 @@ pub fn dispatch(op: &str, args: &Value) -> Result<Value> {
         "render" => render::render(args),
         "worlds" => worlds::worlds(args),
         "library" => library::library(args),
+        "prompts" => prompts::prompts(args),
+        "settings" => settings::settings_op(args),
         "train" => train::train(args),
+        "sharp" => sharp::sharp(args),
         "mesh" => studio::mesh_op(args),
         "recolor" => studio::recolor_op(args),
         "recipe" => studio::recipe_op(args),

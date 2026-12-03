@@ -113,6 +113,76 @@ pub fn inspect(args: &Value) -> Result<Value> {
     }))
 }
 
+fn ext_lower(path: &Path) -> Option<String> {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+}
+
+fn is_extended_splat_ext(ext: Option<&str>) -> bool {
+    matches!(ext, Some("sog" | "splat" | "ksplat" | "glb"))
+}
+
+fn convert_via_splat_transform(input: &Path, output: &Path, overwrite: bool) -> Result<Value> {
+    use splat_train::locate::locate;
+    use std::process::Command;
+
+    if !input.is_file() {
+        return Err(Error::NotFound(format!(
+            "input not found: {}",
+            input.display()
+        )));
+    }
+    let tools = crate::train::tools_dir();
+    let d = tools.as_deref();
+    let (program, mut cmd_args): (std::path::PathBuf, Vec<String>) = if let Some(st) =
+        locate("SPLATCRAFT_SPLAT_TRANSFORM", &["splat-transform"], d)
+    {
+        (st, Vec::new())
+    } else if let Some(bunx) = locate("SPLATCRAFT_BUNX", &["bunx"], d) {
+        (bunx, vec!["@playcanvas/splat-transform".to_string()])
+    } else {
+        return Err(Error::Unsupported(
+                "extended formats (.sog, .splat, .ksplat, .glb, SPZ v4) require \
+                 splat-transform or bunx on PATH (set SPLATCRAFT_SPLAT_TRANSFORM or SPLATCRAFT_BUNX)"
+                    .into(),
+            ));
+    };
+    if overwrite {
+        cmd_args.push("-w".to_string());
+    }
+    cmd_args.push(input.to_string_lossy().into_owned());
+    cmd_args.push(output.to_string_lossy().into_owned());
+
+    let out = Command::new(&program)
+        .args(&cmd_args)
+        .output()
+        .map_err(|e| Error::Io(format!("failed to run {}: {e}", program.display())))?;
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        return Err(Error::Io(format!(
+            "splat-transform exited {}: {} {}",
+            out.status,
+            stderr.trim(),
+            stdout.trim()
+        )));
+    }
+    let in_bytes = std::fs::metadata(input).map_or(0, |m| m.len());
+    let out_bytes = std::fs::metadata(output).map_or(0, |m| m.len());
+    Ok(json!({
+        "success": true,
+        "engine": "splat-transform",
+        "program": program.to_string_lossy(),
+        "input": input.to_string_lossy(),
+        "output": output.to_string_lossy(),
+        "from": ext_lower(input).unwrap_or_default(),
+        "to": ext_lower(output).unwrap_or_default(),
+        "input_bytes": in_bytes,
+        "output_bytes": out_bytes,
+    }))
+}
+
 pub fn convert(args: &Value) -> Result<Value> {
     let input = resolve(str_arg(args, "input")?)?;
     let output = resolve(str_arg(args, "output")?)?;
@@ -123,13 +193,23 @@ pub fn convert(args: &Value) -> Result<Value> {
     if input == output {
         return Err(Error::Invalid("input and output are the same path".into()));
     }
-    let out_fmt = format_of(&output)?;
     if output.exists() && !overwrite {
         return Err(Error::Exists(format!(
             "'{}' exists (pass overwrite=true)",
             output.display()
         )));
     }
+    let in_ext = ext_lower(&input);
+    let out_ext = ext_lower(&output);
+    let is_spz_v4 = in_ext.as_deref() == Some("spz")
+        && std::fs::read(&input).is_ok_and(|b| b.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]));
+    if is_spz_v4
+        || is_extended_splat_ext(in_ext.as_deref())
+        || is_extended_splat_ext(out_ext.as_deref())
+    {
+        return convert_via_splat_transform(&input, &output, overwrite);
+    }
+    let out_fmt = format_of(&output)?;
     let (s, in_fmt, in_bytes) = load(&input)?;
     let out_bytes = save(&output, &s, out_fmt)?;
     let mut notes = Vec::new();
@@ -138,6 +218,7 @@ pub fn convert(args: &Value) -> Result<Value> {
     }
     Ok(json!({
         "success": true,
+        "engine": "native",
         "input": input.to_string_lossy(),
         "output": output.to_string_lossy(),
         "from": in_fmt.name(),

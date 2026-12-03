@@ -4601,6 +4601,7 @@ name = "splatcraft-core"
 version = "0.1.0"
 dependencies = [
  "craft-secrets",
+ "serde",
  "serde_json",
  "splat-formats",
  "splat-ops",

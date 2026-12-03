@@ -13,6 +13,7 @@ splat-view = { path = "../splat-view" }
 splat-worlds = { path = "../splat-worlds" }
 splat-train = { path = "../splat-train" }
 craft-secrets = { path = "../craft-secrets" }
+serde = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
