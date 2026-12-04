@@ -2,7 +2,8 @@
 
 use eframe::egui;
 use serde_json::{json, Value};
-use splatcraft_core::dispatch;
+use splatcraft_core::{dispatch, error_json};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 #[derive(Clone, Debug)]
 pub struct LibraryItem {
@@ -24,9 +25,83 @@ pub struct LibraryState {
     pub count_local: usize,
     pub loaded_once: bool,
     pub last_error: Option<String>,
+    /// Running Blender export (worker thread) and its last outcome.
+    export_job: Option<Receiver<Value>>,
+    pub export_status: Option<String>,
+}
+
+/// One line for the panel from a core `export` result.
+pub fn export_summary(v: &Value) -> String {
+    if v["success"] == true {
+        let pts = v["objects"]
+            .as_array()
+            .and_then(|a| a.iter().find(|o| o["kind"] == "splat"))
+            .and_then(|o| o["points"].as_u64());
+        let coll = v["objects"]
+            .as_array()
+            .is_some_and(|a| a.iter().any(|o| o["kind"] == "collider"));
+        format!(
+            "Blender: wrote {}{}{} in {} s{}",
+            v["output"].as_str().unwrap_or("?"),
+            pts.map(|n| format!(", {n} splat points"))
+                .unwrap_or_default(),
+            if coll {
+                ", with collider"
+            } else {
+                ", no collider"
+            },
+            v["seconds"],
+            if v["opened"] == true {
+                ", opening Blender"
+            } else {
+                ""
+            },
+        )
+    } else if v["error_type"] == "exists" {
+        format!(
+            "Blender: {} Open that file in Blender, or delete it to export again.",
+            v["error"].as_str().unwrap_or("the .blend already exists.")
+        )
+    } else {
+        format!(
+            "Blender export failed: {}",
+            v["error"].as_str().unwrap_or("unknown error")
+        )
+    }
 }
 
 impl LibraryState {
+    /// Exports `path` (and a .glb next to it) to a .blend on a worker thread,
+    /// then opens it in Blender. Never overwrites an existing .blend.
+    pub fn start_blender_export(&mut self, path: &str) {
+        let (tx, rx) = mpsc::channel();
+        let args = json!({"target": "blender", "input": path, "open": true});
+        std::thread::spawn(move || {
+            let v = dispatch("export", &args).unwrap_or_else(|e| error_json(&e));
+            let _ = tx.send(v);
+        });
+        self.export_status = Some(format!("Blender: exporting {path} ..."));
+        self.export_job = Some(rx);
+    }
+
+    /// Collects a finished export. Returns true while one is running.
+    pub fn poll_export(&mut self) -> bool {
+        if let Some(rx) = &self.export_job {
+            match rx.try_recv() {
+                Ok(v) => {
+                    self.export_status = Some(export_summary(&v));
+                    self.export_job = None;
+                }
+                Err(TryRecvError::Disconnected) => {
+                    self.export_status = Some("Blender export stopped unexpectedly.".into());
+                    self.export_job = None;
+                }
+                Err(TryRecvError::Empty) => {}
+            }
+        }
+        self.export_job.is_some()
+    }
+
     pub fn new() -> Self {
         Self {
             source_filter: "all".to_string(),
@@ -89,7 +164,12 @@ pub fn show(ui: &mut egui::Ui, state: &mut LibraryState) -> Option<String> {
     if !state.loaded_once {
         state.refresh();
     }
+    if state.poll_export() {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(200));
+    }
     let mut load_path = None;
+    let mut export_path: Option<String> = None;
     ui.horizontal(|ui| {
         ui.label(egui::RichText::new("Unified Splat Library").strong());
         if ui.small_button("Refresh").clicked() {
@@ -154,9 +234,62 @@ pub fn show(ui: &mut egui::Ui, state: &mut LibraryState) -> Option<String> {
                         if ui.small_button("Load").clicked() {
                             load_path = Some(item.path.clone());
                         }
+                        let busy = state.export_job.is_some();
+                        if ui
+                            .add_enabled(!busy, egui::Button::new("Blender").small())
+                            .on_hover_text(
+                                "Export to a .blend next to the splat (with the .glb collider \
+                                 if there is one) and open it in Blender",
+                            )
+                            .clicked()
+                        {
+                            export_path = Some(item.path.clone());
+                        }
                     });
                 }
             });
     }
+    if let Some(p) = export_path {
+        state.start_blender_export(&p);
+    }
+    if let Some(s) = &state.export_status {
+        ui.horizontal_wrapped(|ui| {
+            if state.export_job.is_some() {
+                ui.spinner();
+            }
+            ui.small(s);
+        });
+    }
     load_path
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn export_summary_covers_success_exists_and_failure() {
+        let ok = json!({"success": true, "output": "D:/w/room.blend", "seconds": 2.8,
+            "opened": true, "objects": [{"kind": "collider"}, {"kind": "splat", "points": 4320000}]});
+        let s = export_summary(&ok);
+        assert!(
+            s.contains("room.blend") && s.contains("4320000 splat points"),
+            "{s}"
+        );
+        assert!(
+            s.contains("with collider") && s.contains("opening Blender"),
+            "{s}"
+        );
+
+        let exists = json!({"success": false, "error_type": "exists",
+            "error": "D:/w/room.blend already exists (pass overwrite=true to replace it)"});
+        assert!(export_summary(&exists).contains("delete it to export again"));
+
+        let missing =
+            json!({"success": false, "error_type": "unsupported", "error": "Blender not found"});
+        assert_eq!(
+            export_summary(&missing),
+            "Blender export failed: Blender not found"
+        );
+    }
 }
