@@ -102,8 +102,8 @@ Phase 6a - Shared code
 - [x] Move devcraft's skin engine (9 skins, card decor styles, backdrops, Daylight Studio) into
       `craft-biz-ui::skins`; devcraft switched in the same change (one copy). New test: every
       skin and decor keeps primary text >= 7:1 and secondary >= 4.5:1 on canvas and cards.
-- [ ] ~~Clean up the 81 untracked `.bak` files~~ Dropped: fileops `.bak` sidecars are expected
-      on Goliath and stay untracked.
+- [x] Clean up the 81 untracked `.bak` files. First dropped (fileops sidecars are expected),
+      then removed on 2026-12-04 at the owner's request; none were tracked.
 
 Phase 6b - Settings window (replaces the Preferences dialog, `Ctrl+,`)
 - [x] Tabs: General, Appearance, World Labs, LLM (placeholder until Tier 9), DIY Engines, Data.
@@ -126,7 +126,12 @@ Phase 6b - Settings window (replaces the Preferences dialog, `Ctrl+,`)
 ### Tier 7 - World Labs core parity: account, generation, history, prompts, gallery (est. 1 day)
 
 Phase 7 carry-over from Tier 6
-- [x] Settings file read by core (`settings` op, `<data>/settings.json`): editable `marble_cap` and `tools_dir` (env vars still override). Remaining: folder picker + engine version numbers in the DIY Engines tab.
+- [x] Settings file read by core (`settings` op, `<data>/settings.json`): editable `marble_cap` and `tools_dir` (env vars still override).
+- [x] Settings window edits both (World Labs > Spend cap; DIY Engines > Tools folder with a
+      native folder picker); Data tab shows `settings.json` and its stored values (2026-12-04).
+- [ ] Engine version numbers in the DIY Engines tab. Not done: the probe deliberately never
+      executes tools, and `brush_app.exe` is a GUI binary, so reading versions needs a
+      per-tool safe flag list first (Brush flags are already read from `--help` by `Probe`).
 
 Phase 7a - Account checks (CLI, MCP and app)
 - [x] `splatcraft-cli worlds --args '{"action":"account"}'` and MCP `splat_worlds action=account`: one report with key source, key set, live `GET /credits`, local ledger spent vs cap, API reachable, models and per-world cost.
@@ -144,6 +149,25 @@ Phase 7c - Prompt library and gallery
 - [x] Public gallery browser by tag (curated, stylized, realism, interior, hq, fantasy,
       sci-fi) plus search (`worlds action=gallery` and `gallery_fetch`); Fetch SPZ opens
       directly in the viewport and lands in the Unified Library.
+
+Tier 7 review (2026-12-04). The phases above were built on 2026-12-03 in four local commits
+(not pushed until this review). Gates were green, but tests were thin (one per new module)
+and three behaviours broke the repo's no-silent-fallback rule. Fixed in `8c55295` and
+`9fea81b`:
+- `settings.json` that cannot be parsed is now an error from `settings get/set` and is never
+  overwritten (it used to fall back to defaults and could be overwritten on the next save).
+- `worlds account` reports a failed key-status read (`key_error`) instead of treating it as
+  "no key"; with no key it makes no call and says how to set one; `api_reachable` is true when
+  World Labs answered (even 401/402), false on a network failure, null when nothing was called.
+- The library's DIY scan used only `SPLATCRAFT_TOOLS`; it now uses the same lookup as
+  training and the engine probe (env, then `settings.json`, then `./tools`).
+- Finalize errors said "Brush" for SHARP jobs too; now "the engine".
+- Added tests: settings corruption and limits, prompts update/validation/corruption, SHARP input
+  validation and override handling, gallery entries and download guards (no network), library
+  with a stored tools folder, account report paths. Snapshot goldens for the new Settings rows.
+- Noted, not changed: the gallery calls the unofficial `worlds:by-tag` endpoint with a
+  `Referer: marble.worldlabs.ai` header (same as worldlabs-mcp); SHARP weights are under
+  Apple's research licence (`apple-amlr`), splatcraft only runs a tool the user installs.
 
 ### Tier 8 - World Labs exports, hand-offs, VR and media sources (est. 2 to 3 days)
 
