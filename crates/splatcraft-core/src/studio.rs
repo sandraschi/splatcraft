@@ -278,8 +278,13 @@ fn write_synth(path: &Path, count: usize, degree: u8, seed: u64) -> Result<()> {
     Ok(())
 }
 
+/// The box is built in glTF's frame (Y up, RUB), whatever the input format:
+/// a .ply loads as RDF (Y down) and a .spz as RUB, and before 2026-12-04 the
+/// box took the input frame as is, so a collider from a .ply came out upside
+/// down relative to glTF viewers and to Marble's own collider.
 fn build_glb(splats: &Splats) -> Result<mesh::BoxGlb> {
-    let b = mesh::bounds(&splats.positions)?;
+    let gltf = splats.to_coords(splat_formats::Coords::Rub);
+    let b = mesh::bounds(&gltf.positions)?;
     Ok(mesh::box_glb(&b)?)
 }
 
@@ -340,6 +345,47 @@ mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
     use crate::dispatch;
+
+    /// The same splat as .ply (RDF) and as .spz (RUB) must give the same box,
+    /// in glTF's Y-up frame: RDF y=+3 is glTF y=-3.
+    #[test]
+    fn mesh_box_is_in_gltf_frame_for_ply_and_spz() {
+        let d = tempfile::tempdir().unwrap();
+        let p = |n: &str| d.path().join(n).to_string_lossy().into_owned();
+        dispatch("synth", &json!({"path": p("s.ply"), "count": 200})).unwrap();
+        dispatch(
+            "edit",
+            &json!({"input": p("s.ply"), "output": p("m.ply"),
+                    "steps": [{"op": "transform", "translate": [2.0, 3.0, 4.0]}]}),
+        )
+        .unwrap();
+        dispatch(
+            "convert",
+            &json!({"input": p("m.ply"), "output": p("m.spz")}),
+        )
+        .unwrap();
+        let a = dispatch("mesh", &json!({"input": p("m.ply"), "output": p("a.glb")})).unwrap();
+        let b = dispatch("mesh", &json!({"input": p("m.spz"), "output": p("b.glb")})).unwrap();
+        let centre = |v: &Value, i: usize| {
+            (v["min"][i].as_f64().unwrap() + v["max"][i].as_f64().unwrap()) / 2.0
+        };
+        for i in 0..3 {
+            // SPZ quantises positions, so allow a small difference.
+            assert!(
+                (centre(&a, i) - centre(&b, i)).abs() < 0.05,
+                "axis {i}: {a} vs {b}"
+            );
+        }
+        assert!((centre(&a, 0) - 2.0).abs() < 0.5, "x stays: {a}");
+        assert!(
+            (centre(&a, 1) + 3.0).abs() < 0.5,
+            "RDF y=+3 is glTF y=-3: {a}"
+        );
+        assert!(
+            (centre(&a, 2) + 4.0).abs() < 0.5,
+            "RDF z=+4 is glTF z=-4: {a}"
+        );
+    }
 
     #[test]
     fn mesh_recolor_and_recipes_roundtrip() {
