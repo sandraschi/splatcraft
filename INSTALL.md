@@ -197,6 +197,17 @@ via `SPLATCRAFT_BLENDER`, PATH, the tools folder, or the newest install under
 add-on installed you can render the splat properly. Check with `splatcraft-cli engines`.
 Unity3D, Resonite and Overte exports are not built yet.
 
+## Local asset server (optional, off by default)
+
+Apps such as Resonite and Overte load assets from a URL. `splatcraft-cli serve start`
+(or Settings > Data > Start server) serves splatcraft's data folder at
+`http://127.0.0.1:11093/files/`. It listens on 127.0.0.1 only, so nothing outside this
+computer can reach it; it is read-only, lists no folders and sends no CORS header, so web
+pages in a browser cannot read it. `serve url --path FILE` prints the URL for a file in the
+data folder; add `--share` to copy a file from elsewhere into `<data>/share` first.
+`serve stop` ends it; `serve status` reports it. The status bar says when it is on.
+Its log is `<data>/serve.log`. Use `--port` if 11093 is taken.
+
 ## Agent install steps
 
 For an AI agent asked to install splatcraft. Follow in order, stop and report on any failure,

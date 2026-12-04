@@ -10,6 +10,7 @@ use eframe::egui;
 use serde_json::{json, Value};
 use splatcraft_core::{dispatch, error_json};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::time::{Duration, Instant};
 
 /// World Labs account page: API keys and API credits.
 pub const WORLDLABS_PLATFORM_URL: &str = "https://platform.worldlabs.ai/";
@@ -166,6 +167,11 @@ pub struct SettingsState {
     stored: Option<Result<Value, String>>,
     cap_input: u64,
     tools_input: String,
+    /// Last asset-server status (core `serve status`), refreshed every 10 s.
+    server: Option<Value>,
+    server_job: Option<Receiver<(String, Value)>>,
+    server_checked: Option<Instant>,
+    server_error: Option<String>,
 }
 
 impl Default for SettingsState {
@@ -182,6 +188,10 @@ impl Default for SettingsState {
             stored: None,
             cap_input: 4500,
             tools_input: String::new(),
+            server: None,
+            server_job: None,
+            server_checked: None,
+            server_error: None,
         }
     }
 }
@@ -298,7 +308,107 @@ impl SettingsState {
                 Err(TryRecvError::Empty) => {}
             }
         }
-        self.account_job.is_some() || self.engines_job.is_some()
+        if let Some(rx) = &self.server_job {
+            match rx.try_recv() {
+                Ok((action, v)) => {
+                    self.server_job = None;
+                    self.server_checked = Some(Instant::now());
+                    if v["success"] == false {
+                        if action != "status" {
+                            self.server_error =
+                                Some(v["error"].as_str().unwrap_or("unknown error").to_string());
+                        }
+                        self.server = None;
+                    } else if action == "stop" {
+                        self.server = Some(json!({"running": false}));
+                    } else {
+                        self.server = Some(v);
+                    }
+                }
+                Err(TryRecvError::Disconnected) => self.server_job = None,
+                Err(TryRecvError::Empty) => {}
+            }
+        }
+        self.account_job.is_some() || self.engines_job.is_some() || self.server_job.is_some()
+    }
+
+    /// Port of the running asset server, if the last check saw one.
+    pub fn server_port(&self) -> Option<u64> {
+        let v = self.server.as_ref()?;
+        if v["running"] == true {
+            v["port"].as_u64()
+        } else {
+            None
+        }
+    }
+
+    /// Called every frame by the app: collects finished work and re-checks the
+    /// asset server every 10 s (it can also be started from the CLI or MCP).
+    /// Returns true while work is pending.
+    pub fn tick(&mut self) -> bool {
+        let due = self
+            .server_checked
+            .is_none_or(|t| t.elapsed() >= Duration::from_secs(10));
+        if due && self.server_job.is_none() {
+            self.start_server_job("status");
+        }
+        self.poll()
+    }
+
+    fn start_server_job(&mut self, action: &str) {
+        if action != "status" {
+            self.server_error = None;
+        }
+        let action = action.to_string();
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let v =
+                dispatch("serve", &json!({"action": action})).unwrap_or_else(|e| error_json(&e));
+            let _ = tx.send((action, v));
+        });
+        self.server_job = Some(rx);
+        self.server_checked = Some(Instant::now());
+    }
+
+    fn server_card(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(10.0);
+        ui.heading("Asset server");
+        ui.label(
+            "Hands splats and meshes to apps that load from a URL (Resonite, Overte). \
+             It listens on 127.0.0.1 only, so nothing outside this computer can reach it, \
+             serves this data folder read-only, and stays off until you start it.",
+        );
+        let busy = self.server_job.is_some();
+        ui.horizontal(|ui| match self.server_port() {
+            Some(port) => {
+                ui.label(format!("Running: http://127.0.0.1:{port}/files/"));
+                if ui
+                    .add_enabled(!busy, egui::Button::new("Stop server"))
+                    .clicked()
+                {
+                    self.start_server_job("stop");
+                }
+            }
+            None => {
+                ui.label("Off.");
+                if ui
+                    .add_enabled(!busy, egui::Button::new("Start server"))
+                    .clicked()
+                {
+                    self.start_server_job("start");
+                }
+            }
+        });
+        if busy {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label("Working...");
+            });
+        }
+        if let Some(e) = &self.server_error {
+            ui.label(format!("Last start/stop failed: {e}"));
+        }
+        ui.small("Command line: splatcraft-cli serve start | stop | status | url --path FILE");
     }
 
     fn save_key(&mut self) {
@@ -365,7 +475,10 @@ impl SettingsState {
                         Tab::WorldLabs => self.worlds_tab(ui),
                         Tab::Llm => llm_tab(ui),
                         Tab::Engines => self.engines_tab(ui),
-                        Tab::Data => data_tab(ui, self.stored.as_ref()),
+                        Tab::Data => {
+                            data_tab(ui, self.stored.as_ref());
+                            self.server_card(ui);
+                        }
                     });
                 ui.separator();
                 if ui.button("Close (Esc)").clicked() {
@@ -640,6 +753,16 @@ fn llm_tab(ui: &mut egui::Ui) {
     ui.label("- A chat dock that can run splatcraft operations for you.");
 }
 
+/// Status-bar tagline. Says plainly when the asset server is listening.
+pub fn tagline(server_port: Option<u64>) -> String {
+    match server_port {
+        Some(port) => {
+            format!("100% Safe Rust - asset server ON at 127.0.0.1:{port} (this computer only)")
+        }
+        None => "100% Safe Rust - dispatch only - asset server off".to_string(),
+    }
+}
+
 fn data_tab(ui: &mut egui::Ui, stored: Option<&Result<Value, String>>) {
     ui.heading("Data");
     match stored {
@@ -848,6 +971,19 @@ mod tests {
             Tab::Appearance,
             "settings_appearance_light",
         );
+    }
+
+    #[test]
+    fn tagline_says_when_the_server_listens() {
+        assert!(tagline(None).contains("asset server off"));
+        let on = tagline(Some(11093));
+        assert!(on.contains("ON") && on.contains("127.0.0.1:11093"), "{on}");
+        let mut s = SettingsState::default();
+        assert_eq!(s.server_port(), None);
+        s.server = Some(json!({"running": true, "port": 11093}));
+        assert_eq!(s.server_port(), Some(11093));
+        s.server = Some(json!({"running": false, "port": 11093}));
+        assert_eq!(s.server_port(), None);
     }
 
     #[test]

@@ -318,6 +318,19 @@ pub fn tools_list() -> Value {
                 "required": ["target"]
             }
         }));
+        tools.push(json!({
+            "name": "splat_serve",
+            "description": "Local asset server for apps that load from URLs (Resonite, Overte). Bound to 127.0.0.1 only (nothing off this machine can reach it), GET/HEAD only, serves files under splatcraft's data folder read-only, no directory listing, no CORS. Off until action=start; action=stop ends it. action=status reports it. action=url gives the http://127.0.0.1:<port>/files/... URL for a file in the data folder; share=true first copies a file from elsewhere into <data>/share.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["status", "start", "stop", "url"], "default": "status"},
+                    "port": {"type": "integer", "minimum": 1024, "maximum": 65535, "default": 11093},
+                    "path": {"type": "string", "description": "file to get a URL for (action=url)"},
+                    "share": {"type": "boolean", "default": false}
+                }
+            }
+        }));
     }
     list
 }
@@ -342,6 +355,7 @@ fn op_for(tool: &str) -> Option<&'static str> {
         "splat_recipe" => Some("recipe"),
         "splat_trellis" => Some("trellis"),
         "splat_export" => Some("export"),
+        "splat_serve" => Some("serve"),
         _ => None,
     }
 }
@@ -454,7 +468,8 @@ mod tests {
                 "splat_recolor",
                 "splat_recipe",
                 "splat_trellis",
-                "splat_export"
+                "splat_export",
+                "splat_serve"
             ]
         );
     }

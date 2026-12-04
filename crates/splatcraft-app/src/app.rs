@@ -986,7 +986,7 @@ impl SplatApp {
                     }
                     // Secondary text colour: contrast-tested on every skin, light included.
                     ui.label(
-                        egui::RichText::new("100% Safe Rust - 0 Sockets - dispatch only")
+                        egui::RichText::new(crate::settings::tagline(self.settings.server_port()))
                             .color(self.skin.palette().text_secondary)
                             .small(),
                     );
@@ -1608,6 +1608,14 @@ impl eframe::App for SplatApp {
         handle_zoom(ui.ctx());
         // Skin colours every frame, as devcraft does (cheap: one set_visuals).
         self.skin.apply_to_ctx(ui.ctx());
+        // Asset-server status for the tagline (file read + local probe, every 10 s).
+        if self.settings.tick() {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(150));
+        } else {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_secs(10));
+        }
         // Global shortcuts.
         ui.ctx().input(|i| {
             if i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::O) {

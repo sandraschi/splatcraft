@@ -20,11 +20,11 @@ so tools that write files must emit LF. After bulk writes, check:
 | `craft-secrets` | lib | Env var first, then OS credential store (keyring). No splatcraft dependencies; shared pattern for craft apps, see docs/SECRETS_STANDARD.md |
 | `splat-train` | lib | Tool locator, `Probe` trait (reads `--help`), pure stage planner, job store, detached supervisor |
 | `splatcraft-core` | L1 | `dispatch(op, &Value) -> Result<Value>`; paths, engines probe, ops |
-| `splatcraft-mcp` | L2 | `splatcraft-cli` binary: clap CLI plus MCP 2026-07-28 stdio; hidden `job-run` supervisor entry |
+| `splatcraft-mcp` | L2 | `splatcraft-cli` binary: clap CLI plus MCP 2026-07-28 stdio; hidden `job-run` supervisor and `serve-run` asset-server entries |
 | `splatcraft-app` | L3 | egui desktop host, calls `dispatch` in-process, `--smoke` |
 
 CLI, MCP and app share `dispatch`. Never put logic in a front end.
-Ops: status, engine_status, inspect, convert, synth, edit, merge, render, worlds, library, prompts, settings, train, sharp, mesh, recolor, recipe, trellis, export.
+Ops: status, engine_status, inspect, convert, synth, edit, merge, render, worlds, library, prompts, settings, train, sharp, mesh, recolor, recipe, trellis, export, serve.
 
 Coordinate frames when handing data to other apps: splatcraft writes PLY in RDF (Y down);
 glTF and Marble's collider GLB are Y up (RUB). `mesh` builds its box in glTF's frame.
@@ -43,6 +43,12 @@ Check alignment with an off-centre splat: a centred one hides a flipped axis.
 - No stubs presented as features. Unsupported formats return `unsupported` (SPZ v4 does today).
 - No mocks that hide missing behaviour. `synth` data is labelled synthetic.
 - Secrets: never read, print, log, store or ask for an API key value. No MCP tool, chat tool or `dispatch` op may expose secrets; only the owner writes them, by typing into `splatcraft-cli secret set|delete` or the masked key field in the app's Settings window (owner's decision 2026-12-02, see docs/SECRETS_STANDARD.md rule 3). Do not remove that Settings field. If a key is needed, tell the owner to use Settings > World Labs or run `splatcraft-cli secret set worlds`.
+- Asset server (`serve`, owner's decision 2026-12-04): the one listening socket in splatcraft.
+  It must stay bound to 127.0.0.1, GET/HEAD only, read-only, data folder only (other files
+  only via `url share=true`, which copies into `<data>/share`), no directory listing, no CORS
+  header, off until started. Port 11093 (registered in mcd operations/WEBAPP_PORTS.md).
+  On Windows it is launched through `Start-Process` so it does not inherit the caller's
+  pipe handles; do not switch back to a plain `Command::spawn`.
 - No em dashes in docs, code or commit messages.
 - Realistic AI-assisted timelines. A plan row is about an hour of agent work.
 

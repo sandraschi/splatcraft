@@ -175,8 +175,18 @@ Every item here talks to another app or server that must be running; each one ge
 "host not running" state with a clear message, and is marked tested only after a real run.
 
 Phase 8a - Exports and hand-offs
-- [ ] Localhost asset server (serves fetched spz / glb / pano to Resonite and Overte; bound to
-      127.0.0.1). Replaces worldlabs-mcp's `/handoff` and `/local-assets` routes.
+- [x] Localhost asset server (2026-12-04): `serve` op (core, CLI `serve`, MCP `splat_serve`,
+      Settings > Data card, status-bar tagline). tiny_http on 127.0.0.1:11093, GET/HEAD only,
+      data folder only (`url share=true` copies other files into `<data>/share`), no listing,
+      no CORS, off until started; detached `serve-run` process with `serve.json` state and a
+      `serve.stop` file. Tested: path rules (`..`, encoded slashes, drive letters, NUL, links),
+      a live server on an ephemeral port, and a real start/fetch/stop on Goliath. Found on the
+      way: a plain detached spawn inherits the caller's stdout pipe, so whoever captured the
+      output (an MCP client, a script) never saw end-of-file; the server is now launched via
+      `Start-Process`. Replaces worldlabs-mcp's `/handoff` route for local apps.
+- [ ] Same pipe-inheritance flaw in `train start`'s `job-run` supervisor (pre-existing):
+      move it onto the `serve` launcher.
+- [ ] Snapshot golden for Settings > Data with the server card (render on Linux).
 - [x] Export to Blender (2026-12-04): `export target=blender` (core, CLI `export`, MCP
       `splat_export`, Library row button). Background Blender imports the .glb collider and
       the splat as PLY points and saves a .blend; no add-on or running Blender needed.

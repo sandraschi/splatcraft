@@ -153,11 +153,31 @@ enum Cmd {
         #[command(subcommand)]
         action: SecretCmd,
     },
+    /// Local asset server: 127.0.0.1 only, read-only, serves the data folder.
+    /// Actions: status, start, stop, url (with --path, optional --share).
+    Serve {
+        #[arg(default_value = "status")]
+        action: String,
+        #[arg(long)]
+        port: Option<u16>,
+        /// File to get a URL for (action url).
+        #[arg(long)]
+        path: Option<String>,
+        /// Copy a file from outside the data folder into <data>/share first.
+        #[arg(long)]
+        share: bool,
+    },
     /// Internal: run one queued job to the end (spawned by `train start`).
     #[command(name = "job-run", hide = true)]
     JobRun {
         #[arg(long)]
         dir: String,
+    },
+    /// Internal: the asset server process (spawned by `serve start`).
+    #[command(name = "serve-run", hide = true)]
+    ServeRun {
+        #[arg(long, default_value_t = splatcraft_core::serve::DEFAULT_PORT)]
+        port: u16,
     },
     /// Write a GLB box collider from the finite positions in a splat file.
     Mesh {
@@ -461,6 +481,22 @@ fn main() {
             Ok(()) => 0,
             Err(e) => {
                 eprintln!("[splatcraft] job-run failed: {e}");
+                1
+            }
+        },
+        Cmd::Serve {
+            action,
+            port,
+            path,
+            share,
+        } => run(
+            "serve",
+            json!({"action": action, "port": port, "path": path, "share": share}),
+        ),
+        Cmd::ServeRun { port } => match splatcraft_core::serve::run_server(port) {
+            Ok(()) => 0,
+            Err(e) => {
+                eprintln!("[splatcraft] serve-run failed: {e}");
                 1
             }
         },

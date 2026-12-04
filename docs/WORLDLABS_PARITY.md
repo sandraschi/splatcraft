@@ -83,7 +83,7 @@ web-app credits. Every place that shows a balance must say so.
 | `/export/overte`, `/export/overte/status` | none | Missing | 8 |
 | `/marble-adventure/launch`, `/status` (Godot hub) | none | Missing | 8 |
 | DCC autostart (`dcc_launcher.py`) | none | Missing | 8 |
-| `/handoff` CORS proxy for the Spark web viewer | native wgpu viewport; a localhost asset server is still needed for Resonite/Overte | N/A + Missing server | 8 |
+| `/handoff` CORS proxy for the Spark web viewer | native wgpu viewport; a localhost asset server is still needed for Resonite/Overte | N/A + Have (`serve`, 127.0.0.1:11093, no CORS by design) | 8 |
 
 ## VR / spatial and media sources
 
