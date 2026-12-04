@@ -177,7 +177,18 @@ Every item here talks to another app or server that must be running; each one ge
 Phase 8a - Exports and hand-offs
 - [ ] Localhost asset server (serves fetched spz / glb / pano to Resonite and Overte; bound to
       127.0.0.1). Replaces worldlabs-mcp's `/handoff` and `/local-assets` routes.
-- [ ] Export to Blender (spz + glb, then blender-mcp), Unity3D, Resonite, Overte.
+- [x] Export to Blender (2026-12-04): `export target=blender` (core, CLI `export`, MCP
+      `splat_export`, Library row button). Background Blender imports the .glb collider and
+      the splat as PLY points and saves a .blend; no add-on or running Blender needed.
+      Not via blender-mcp: worldlabs-mcp posted to `/api/import/splat` and `/api/import/file`
+      on port 10700, and blender-mcp has no such routes (10700 is another process), so that
+      export never worked. Verified with Blender 4.4 on Goliath: the plant capture and a real
+      Marble room (4.32M points, 2.8 s); against Marble's own collider the splat lands with a
+      0.16 m median distance (other orientations 0.45 to 0.75 m). Limit: without a
+      Gaussian-splat add-on Blender shows the splat as points.
+- [x] Found and fixed on the way: `mesh` built its box in the input's frame, so a collider
+      from a .ply was upside down in glTF; now always glTF Y-up.
+- [ ] Export to Unity3D, Resonite, Overte (the op returns `unsupported` for them today).
 - [ ] Launch the Marble Adventure Godot hub.
 - [ ] DCC autostart: start the target app or its MCP bridge if it is not running.
 

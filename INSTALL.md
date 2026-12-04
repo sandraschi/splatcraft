@@ -176,7 +176,8 @@ Check with `splatcraft-cli engines`. Nerfstudio is detected but unused.
 ## API keys (only for `worlds`)
 
 Marble world generation needs a World Labs API key. Store it once, yourself, in the Windows
-Credential Manager:
+Credential Manager: in the app under **Settings > World Labs** (`Ctrl+,`, masked field, Save,
+then Check account for the live credit balance), or from a terminal:
 
 ```
 splatcraft-cli secret set worlds
@@ -186,6 +187,15 @@ It prompts with hidden input, so the key never appears in a config file, a shell
 chat. `splatcraft-cli secret status` shows whether it is set and from where (never the value).
 The environment variable `WORLDLABS_API_KEY` still overrides the stored key. Agents must not
 ask for the key or paste it anywhere; see docs/SECRETS_STANDARD.md.
+
+## Export targets (only for `export`)
+
+`export target=blender` writes a `.blend` with the splat (as a point cloud) and its `.glb`
+collider, using background Blender. Install Blender (4.x, blender.org); splatcraft finds it
+via `SPLATCRAFT_BLENDER`, PATH, the tools folder, or the newest install under
+`C:\Program Files\Blender Foundation`. No Blender add-on is needed; with a Gaussian-splat
+add-on installed you can render the splat properly. Check with `splatcraft-cli engines`.
+Unity3D, Resonite and Overte exports are not built yet.
 
 ## Agent install steps
 

@@ -77,7 +77,7 @@ web-app credits. Every place that shows a balance must say so.
 
 | worldlabs-mcp | splatcraft today | Status | Tier |
 |---|---|---|---|
-| `/export/blender` (spz + glb, then blender-mcp) | none | Missing | 8 |
+| `/export/blender` (spz + glb, then blender-mcp) | `export target=blender`: .blend via background Blender (CLI, MCP `splat_export`, Library button). The original posted to blender-mcp routes that do not exist, so splatcraft's version is the first working one | Have | 8 |
 | `/export/unity3d` | none | Missing | 8 |
 | `/export/resonite` (local-proxied asset URLs to a running client) | none | Missing | 8 |
 | `/export/overte`, `/export/overte/status` | none | Missing | 8 |
