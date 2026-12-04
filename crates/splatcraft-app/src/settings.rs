@@ -58,15 +58,21 @@ pub struct AccountReport {
     pub spent: Option<u64>,
     pub cap: Option<u64>,
     pub headroom: Option<u64>,
+    /// Where the cap comes from: `env`, `settings` or `default`.
+    pub cap_source: Option<String>,
     pub ledger_path: Option<String>,
 }
 
 impl AccountReport {
-    /// Reads the `worlds credits` and `worlds ledger` results.
-    pub fn from_values(credits: &Value, ledger: &Value) -> AccountReport {
+    /// Reads the core `worlds account` report (one call: key, balance, ledger).
+    pub fn from_account(v: &Value) -> AccountReport {
         let mut r = AccountReport::default();
-        if credits["success"] == true {
-            let body = &credits["credits"];
+        if v["success"] != true {
+            r.credits_error = Some(error_text(v));
+            return r;
+        }
+        let body = &v["credits"];
+        if !body.is_null() {
             r.remaining = body
                 .get("remaining_credits")
                 .or_else(|| body.get("credits"))
@@ -75,15 +81,19 @@ impl AccountReport {
             if r.remaining.is_none() {
                 r.credits_error = Some(format!("unexpected credits reply: {body}"));
             }
-        } else {
-            r.credits_error = Some(error_text(credits));
         }
-        if ledger["success"] == true {
-            r.spent = ledger["spent_credits"].as_u64();
-            r.cap = ledger["cap_credits"].as_u64();
-            r.headroom = ledger["headroom_credits"].as_u64();
-            r.ledger_path = ledger["ledger"].as_str().map(str::to_string);
+        if let Some(e) = v["credits_error"].as_str() {
+            r.credits_error = Some(e.to_string());
         }
+        if let Some(e) = v["key_error"].as_str() {
+            r.credits_error = Some(format!("key status unreadable: {e}"));
+        }
+        let l = &v["ledger"];
+        r.spent = l["spent_credits"].as_u64();
+        r.cap = l["cap_credits"].as_u64();
+        r.headroom = l["headroom_credits"].as_u64();
+        r.cap_source = l["cap_source"].as_str().map(str::to_string);
+        r.ledger_path = l["path"].as_str().map(str::to_string);
         r
     }
 }
@@ -152,6 +162,10 @@ pub struct SettingsState {
     account_job: Option<Receiver<AccountReport>>,
     engines: Option<Value>,
     engines_job: Option<Receiver<Value>>,
+    /// Last `settings get` result, or the error when settings.json is unreadable.
+    stored: Option<Result<Value, String>>,
+    cap_input: u64,
+    tools_input: String,
 }
 
 impl Default for SettingsState {
@@ -165,6 +179,9 @@ impl Default for SettingsState {
             account_job: None,
             engines: None,
             engines_job: None,
+            stored: None,
+            cap_input: 4500,
+            tools_input: String::new(),
         }
     }
 }
@@ -181,6 +198,50 @@ impl SettingsState {
     pub fn open_at(&mut self, tab: Tab) {
         self.tab = tab;
         self.refresh_key_state();
+        self.refresh_settings();
+    }
+
+    /// Reads `<data>/settings.json` through the core `settings` op (local, fast).
+    fn refresh_settings(&mut self) {
+        match dispatch("settings", &json!({"action": "get"})) {
+            Ok(v) => {
+                self.cap_input = v["stored"]["marble_cap"]
+                    .as_u64()
+                    .or_else(|| v["effective"]["marble_cap"].as_u64())
+                    .unwrap_or(self.cap_input);
+                self.tools_input = v["stored"]["tools_dir"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string();
+                self.stored = Some(Ok(v));
+            }
+            Err(e) => self.stored = Some(Err(e.to_string())),
+        }
+    }
+
+    /// Saves one settings field (`marble_cap` or `tools_dir`); null clears it.
+    fn save_setting(&mut self, field: &str, value: Value, done: &str) {
+        let args = json!({"action": "set", field: value});
+        match dispatch("settings", &args) {
+            Ok(_) => self.message = done.to_string(),
+            Err(e) => self.message = format!("Not saved: {e}"),
+        }
+        self.refresh_settings();
+    }
+
+    /// Effective value and its source from the last `settings get`.
+    fn effective(&self, key: &str) -> Option<(String, String)> {
+        let v = self.stored.as_ref()?.as_ref().ok()?;
+        let val = &v["effective"][key];
+        let shown = val
+            .as_str()
+            .map(str::to_string)
+            .or_else(|| (!val.is_null()).then(|| val.to_string()))?;
+        let src = v["effective"][format!("{key}_source")]
+            .as_str()
+            .unwrap_or("unknown")
+            .to_string();
+        Some((shown, src))
     }
 
     fn refresh_key_state(&mut self) {
@@ -192,15 +253,13 @@ impl SettingsState {
         self.account_job.is_some()
     }
 
-    /// Starts the account check (credits + ledger) on a worker thread.
+    /// Starts the account check (core `worlds account`) on a worker thread.
     pub fn start_account_check(&mut self) {
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
-            let credits = dispatch("worlds", &json!({"action": "credits"}))
+            let v = dispatch("worlds", &json!({"action": "account"}))
                 .unwrap_or_else(|e| error_json(&e));
-            let ledger =
-                dispatch("worlds", &json!({"action": "ledger"})).unwrap_or_else(|e| error_json(&e));
-            let _ = tx.send(AccountReport::from_values(&credits, &ledger));
+            let _ = tx.send(AccountReport::from_account(&v));
         });
         self.account_job = Some(rx);
     }
@@ -306,7 +365,7 @@ impl SettingsState {
                         Tab::WorldLabs => self.worlds_tab(ui),
                         Tab::Llm => llm_tab(ui),
                         Tab::Engines => self.engines_tab(ui),
-                        Tab::Data => data_tab(ui),
+                        Tab::Data => data_tab(ui, self.stored.as_ref()),
                     });
                 ui.separator();
                 if ui.button("Close (Esc)").clicked() {
@@ -397,15 +456,92 @@ impl SettingsState {
             None => {}
             Some(r) => account_lines(ui, r),
         }
+
+        ui.add_space(6.0);
+        ui.label(egui::RichText::new("Spend cap").strong());
+        ui.label(
+            "splatcraft refuses any World Labs generation that would take its total \
+             spend past this cap. Saved in settings.json.",
+        );
+        ui.horizontal(|ui| {
+            let label = ui.label("Cap (credits)");
+            ui.add(
+                egui::DragValue::new(&mut self.cap_input)
+                    .range(0..=1_000_000)
+                    .speed(100.0),
+            )
+            .labelled_by(label.id);
+            if ui.button("Save cap").clicked() {
+                let cap = self.cap_input;
+                self.save_setting("marble_cap", json!(cap), "Spend cap saved.");
+            }
+            if ui
+                .button("Use default")
+                .on_hover_text("Removes the saved cap (default 4500)")
+                .clicked()
+            {
+                self.save_setting("marble_cap", Value::Null, "Saved cap removed.");
+            }
+        });
+        if let Some((cap, src)) = self.effective("marble_cap") {
+            let why = match src.as_str() {
+                "env" => " (SPLATCRAFT_MARBLE_CAP overrides the saved value)",
+                "settings" => " (saved here)",
+                _ => " (default)",
+            };
+            ui.label(format!("In force: {cap} credits{why}."));
+        }
     }
 
     fn engines_tab(&mut self, ui: &mut egui::Ui) {
         ui.heading("DIY splat engines");
         ui.label(
-            "The free, local path: ffmpeg pulls frames from video, COLMAP solves the \
-             cameras, Brush trains the splat. Lookup order: SPLATCRAFT_<TOOL> variable, \
-             PATH, then the SPLATCRAFT_TOOLS folder.",
+            "The free, local path: ffmpeg pulls frames from video, COLMAP or GLOMAP solve \
+             the cameras, Brush trains the splat; Apple SHARP makes a splat from one photo. \
+             Lookup order: SPLATCRAFT_<TOOL> variable, PATH, then the tools folder.",
         );
+        ui.horizontal(|ui| {
+            let label = ui.label("Tools folder");
+            ui.add(
+                egui::TextEdit::singleline(&mut self.tools_input)
+                    .hint_text("folder with ffmpeg, COLMAP, Brush ...")
+                    .desired_width(300.0),
+            )
+            .labelled_by(label.id);
+            if ui.button("Browse...").clicked() {
+                if let Some(dir) = rfd::FileDialog::new().pick_folder() {
+                    self.tools_input = dir.display().to_string();
+                }
+            }
+        });
+        ui.horizontal(|ui| {
+            let can_save = !self.tools_input.trim().is_empty();
+            if ui
+                .add_enabled(can_save, egui::Button::new("Save folder"))
+                .clicked()
+            {
+                let dir = self.tools_input.trim().to_string();
+                self.save_setting("tools_dir", json!(dir), "Tools folder saved. Rescanning...");
+                self.start_engine_scan();
+            }
+            if ui.button("Clear").clicked() {
+                self.save_setting("tools_dir", Value::Null, "Saved tools folder removed.");
+                self.start_engine_scan();
+            }
+        });
+        if let Some((dir, src)) = self.effective("tools_dir") {
+            let why = match src.as_str() {
+                "env" => " (SPLATCRAFT_TOOLS overrides the saved folder)",
+                "settings" => " (saved here)",
+                _ => " (./tools next to splatcraft)",
+            };
+            ui.label(format!("In use: {dir}{why}"));
+        } else {
+            ui.label("No tools folder in use; engines are looked up on PATH only.");
+        }
+        if !self.message.is_empty() {
+            ui.label(&self.message);
+        }
         ui.horizontal(|ui| {
             if ui
                 .add_enabled(self.engines_job.is_none(), egui::Button::new("Scan again"))
@@ -468,8 +604,7 @@ fn account_lines(ui: &mut egui::Ui, r: &AccountReport) {
     }
     if let (Some(spent), Some(cap)) = (r.spent, r.cap) {
         ui.label(format!(
-            "Spent by splatcraft: {spent} of a {cap} credit cap ({} left). \
-             Change the cap with SPLATCRAFT_MARBLE_CAP.",
+            "Spent by splatcraft: {spent} of a {cap} credit cap ({} left).",
             r.headroom.unwrap_or(cap.saturating_sub(spent))
         ));
     }
@@ -505,8 +640,29 @@ fn llm_tab(ui: &mut egui::Ui) {
     ui.label("- A chat dock that can run splatcraft operations for you.");
 }
 
-fn data_tab(ui: &mut egui::Ui) {
+fn data_tab(ui: &mut egui::Ui, stored: Option<&Result<Value, String>>) {
     ui.heading("Data");
+    match stored {
+        Some(Ok(v)) => {
+            ui.label(format!(
+                "Saved settings: {}",
+                v["path"].as_str().unwrap_or("settings.json")
+            ));
+            let cap = v["stored"]["marble_cap"]
+                .as_u64()
+                .map_or_else(|| "not saved".to_string(), |c| c.to_string());
+            let tools = v["stored"]["tools_dir"].as_str().unwrap_or("not saved");
+            ui.small(format!("marble_cap: {cap}   tools_dir: {tools}"));
+        }
+        Some(Err(e)) => {
+            ui.label(format!("Saved settings cannot be read: {e}"));
+        }
+        None => {
+            ui.label("Saved settings not read yet.");
+        }
+    }
+    ui.add_space(6.0);
+    ui.label("Environment variables (they override saved settings):");
     for (var, meaning, default) in [
         (
             "SPLATCRAFT_DATA",
@@ -529,35 +685,56 @@ fn data_tab(ui: &mut egui::Ui) {
         ui.label(format!("{var}: {value}"));
         ui.small(meaning);
     }
-    ui.small("These are environment variables; restart splatcraft after changing them.");
+    ui.small("Restart splatcraft after changing environment variables.");
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn ledger() -> Value {
+        json!({"path": "data/marble-ledger.jsonl", "spent_credits": 1500,
+               "cap_credits": 4500, "cap_source": "settings", "headroom_credits": 3000})
+    }
+
     #[test]
     fn account_report_reads_balance_and_ledger() {
-        let credits = json!({"success": true, "credits": {"remaining_credits": 7400.0}});
-        let ledger = json!({
-            "success": true, "spent_credits": 1500, "cap_credits": 4500,
-            "headroom_credits": 3000, "ledger": "data/marble-ledger.jsonl"
-        });
-        let r = AccountReport::from_values(&credits, &ledger);
+        let v = json!({"success": true, "key_set": true, "api_reachable": true,
+                       "credits": {"remaining_credits": 7400.0}, "credits_error": null,
+                       "key_error": null, "ledger": ledger()});
+        let r = AccountReport::from_account(&v);
         assert_eq!(r.remaining, Some(7400.0));
         assert_eq!(r.spent, Some(1500));
         assert_eq!(r.headroom, Some(3000));
+        assert_eq!(r.cap_source.as_deref(), Some("settings"));
+        assert_eq!(r.ledger_path.as_deref(), Some("data/marble-ledger.jsonl"));
         assert!(r.credits_error.is_none());
     }
 
     #[test]
-    fn account_report_keeps_the_credits_error() {
-        let credits = json!({"success": false, "error_type": "unauthorized", "error": "bad key"});
-        let ledger = json!({"success": true, "spent_credits": 0, "cap_credits": 4500, "headroom_credits": 4500});
-        let r = AccountReport::from_values(&credits, &ledger);
+    fn account_report_keeps_the_credits_and_key_errors() {
+        let no_key = json!({"success": true, "key_set": false, "api_reachable": null,
+                            "credits": null, "credits_error": "no World Labs API key set",
+                            "key_error": null, "ledger": ledger()});
+        let r = AccountReport::from_account(&no_key);
         assert_eq!(r.remaining, None);
-        assert_eq!(r.credits_error.as_deref(), Some("unauthorized: bad key"));
+        assert_eq!(
+            r.credits_error.as_deref(),
+            Some("no World Labs API key set")
+        );
         assert_eq!(r.cap, Some(4500));
+
+        let locked = json!({"success": true, "credits": null, "credits_error": null,
+                            "key_error": "store locked", "ledger": ledger()});
+        let r = AccountReport::from_account(&locked);
+        assert_eq!(
+            r.credits_error.as_deref(),
+            Some("key status unreadable: store locked")
+        );
+
+        let failed = json!({"success": false, "error_type": "io", "error": "disk full"});
+        let r = AccountReport::from_account(&failed);
+        assert_eq!(r.credits_error.as_deref(), Some("io: disk full"));
     }
 
     #[test]
@@ -600,8 +777,10 @@ mod tests {
                 spent: Some(1500),
                 cap: Some(4500),
                 headroom: Some(3000),
+                cap_source: Some("default".to_string()),
                 ledger_path: Some("data/marble-ledger.jsonl".to_string()),
             }),
+            tools_input: "D:\\Dev\\tools\\splatcraft".to_string(),
             ..SettingsState::default()
         };
         let mut harness = egui_kittest::Harness::builder()
@@ -638,6 +817,16 @@ mod tests {
             skins::SkinId::DaylightStudio,
             Tab::WorldLabs,
             "settings_worldlabs_light",
+        );
+    }
+
+    #[test]
+    #[cfg_attr(windows, ignore = "needs a wgpu device; the goldens are Linux renders")]
+    fn snapshot_settings_engines_light() {
+        snap(
+            skins::SkinId::DaylightStudio,
+            Tab::Engines,
+            "settings_engines_light",
         );
     }
 

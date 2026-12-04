@@ -4591,6 +4591,7 @@ dependencies = [
  "craft-biz-ui",
  "eframe",
  "egui_kittest",
+ "rfd",
  "serde_json",
  "splat-view",
  "splatcraft-core",
