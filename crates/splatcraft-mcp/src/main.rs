@@ -122,6 +122,32 @@ enum Cmd {
         #[arg(long)]
         args: String,
     },
+    /// Export a splat and its collider mesh to another app. Built target: blender
+    /// (writes a .blend via background Blender). unity3d, resonite, overte: not built yet.
+    Export {
+        #[arg(long, default_value = "blender")]
+        target: String,
+        /// .ply or .spz splat.
+        #[arg(long)]
+        input: Option<String>,
+        /// .glb or .gltf collider. Default: a .glb next to the splat.
+        #[arg(long)]
+        mesh: Option<String>,
+        /// Do not pick up a .glb next to the splat.
+        #[arg(long)]
+        no_mesh_auto: bool,
+        /// Must end in .blend. Default: beside the splat.
+        #[arg(long)]
+        output: Option<String>,
+        #[arg(long)]
+        overwrite: bool,
+        /// Open the result in Blender afterwards.
+        #[arg(long)]
+        open: bool,
+        /// Show what would run, run nothing.
+        #[arg(long)]
+        plan: bool,
+    },
     /// Manage stored secrets (API keys). Typed by the owner; never exposed over MCP.
     Secret {
         #[command(subcommand)]
@@ -377,6 +403,21 @@ fn main() {
                 1
             }
         },
+        Cmd::Export {
+            target,
+            input,
+            mesh,
+            no_mesh_auto,
+            output,
+            overwrite,
+            open,
+            plan,
+        } => run(
+            "export",
+            json!({"target": target, "input": input, "mesh": mesh,
+                   "mesh_auto": !no_mesh_auto, "output": output,
+                   "overwrite": overwrite, "open": open, "plan": plan}),
+        ),
         Cmd::Trellis { args } => match read_steps(&args) {
             Ok(v) => run("trellis", v),
             Err(e) => {

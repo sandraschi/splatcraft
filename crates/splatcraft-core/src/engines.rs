@@ -64,6 +64,7 @@ pub fn engine_status() -> Value {
         .collect();
     engines.push(crate::sharp::sharp_engine());
     engines.push(crate::trellis::trellis_engine());
+    engines.push(crate::export::blender_engine());
     let up = engines.iter().filter(|e| e["status"] == "up").count();
     json!({
         "success": true,
@@ -85,7 +86,7 @@ mod tests {
     fn status_shape() {
         let v = engine_status();
         assert_eq!(v["success"], true);
-        assert_eq!(v["total"], ENGINES.len() + 2);
+        assert_eq!(v["total"], ENGINES.len() + 3); // + sharp, trellis, blender
         assert!(v["engines"]
             .as_array()
             .unwrap()

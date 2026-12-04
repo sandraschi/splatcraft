@@ -300,6 +300,24 @@ pub fn tools_list() -> Value {
                 "required": ["action"]
             }
         }));
+        tools.push(json!({
+            "name": "splat_export",
+            "description": "Hand a splat and its collider mesh to another app. target=blender (built): background Blender imports the .glb collider and the splat (as a PLY point cloud, rotated into Blender's Z-up frame) and saves a .blend; no add-on or running Blender needed; the splat shows as points unless a Gaussian-splat add-on is installed. A .glb next to the splat (Marble's collider) is used automatically unless mesh_auto=false. plan=true shows the command without running. open=true opens the .blend in Blender afterwards. Targets unity3d, resonite, overte return unsupported (not built yet).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "target": {"type": "string", "enum": ["blender", "unity3d", "resonite", "overte"]},
+                    "input": {"type": "string", "description": ".ply or .spz splat"},
+                    "mesh": {"type": "string", "description": ".glb or .gltf collider mesh"},
+                    "mesh_auto": {"type": "boolean", "default": true},
+                    "output": {"type": "string", "description": "Must end in .blend. Defaults beside the splat."},
+                    "overwrite": {"type": "boolean", "default": false},
+                    "open": {"type": "boolean", "default": false},
+                    "plan": {"type": "boolean", "default": false}
+                },
+                "required": ["target"]
+            }
+        }));
     }
     list
 }
@@ -323,6 +341,7 @@ fn op_for(tool: &str) -> Option<&'static str> {
         "splat_recolor" => Some("recolor"),
         "splat_recipe" => Some("recipe"),
         "splat_trellis" => Some("trellis"),
+        "splat_export" => Some("export"),
         _ => None,
     }
 }
@@ -434,7 +453,8 @@ mod tests {
                 "splat_mesh",
                 "splat_recolor",
                 "splat_recipe",
-                "splat_trellis"
+                "splat_trellis",
+                "splat_export"
             ]
         );
     }

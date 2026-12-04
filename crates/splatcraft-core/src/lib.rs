@@ -10,6 +10,7 @@
 pub mod edit;
 pub mod engines;
 pub mod error;
+pub mod export;
 pub mod library;
 pub mod ops;
 pub mod paths;
@@ -63,6 +64,7 @@ pub const OPS: &[&str] = &[
     "recolor",
     "recipe",
     "trellis",
+    "export",
 ];
 
 /// Run `op` with JSON `args`. The only function front ends need.
@@ -86,6 +88,7 @@ pub fn dispatch(op: &str, args: &Value) -> Result<Value> {
         "recolor" => studio::recolor_op(args),
         "recipe" => studio::recipe_op(args),
         "trellis" => trellis::trellis(args),
+        "export" => export::export(args),
         other => Err(Error::Invalid(format!(
             "unknown op '{other}' (known: {})",
             OPS.join(", ")
