@@ -209,8 +209,12 @@ fn finalize(
     output: &Path,
     overwrite: bool,
 ) -> std::result::Result<Option<Value>, End> {
-    let src = newest_ply(from_dir)
-        .ok_or_else(|| End::Failed(format!("Brush wrote no .ply under {}", from_dir.display())))?;
+    let src = newest_ply(from_dir).ok_or_else(|| {
+        End::Failed(format!(
+            "the engine wrote no .ply under {}",
+            from_dir.display()
+        ))
+    })?;
     if output.exists() && !overwrite {
         return Err(End::Failed(format!(
             "{} already exists (pass overwrite=true to replace it)",
@@ -230,7 +234,7 @@ fn finalize(
     let mut note = Value::Null;
     let (data, count, sh) = match (ext.as_str(), parsed) {
         (_, Ok(s)) if s.is_empty() => {
-            return Err(End::Failed("Brush output contains no splats".into()))
+            return Err(End::Failed("the engine output contains no splats".into()))
         }
         ("ply", Ok(s)) => (bytes, Some(s.len()), Some(s.sh_degree)),
         ("ply", Err(e)) => {
@@ -243,7 +247,7 @@ fn finalize(
         }
         ("spz", Err(e)) => {
             return Err(End::Failed(format!(
-                "cannot convert Brush output to SPZ, our PLY reader said: {e}"
+                "cannot convert the engine output to SPZ, our PLY reader said: {e}"
             )))
         }
         _ => return Err(End::Failed("output must end in .ply or .spz".into())),

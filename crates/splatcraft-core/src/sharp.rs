@@ -243,7 +243,58 @@ mod tests {
             .unwrap()
             .ends_with("cup.sharp.ply"));
         assert_eq!(planned["stages"].as_array().unwrap().len(), 3);
+        assert_eq!(planned["args"][0], "predict");
+        assert_eq!(planned["args"][5], "--device");
+        assert_eq!(planned["args"][6], "cuda");
 
+        std::env::remove_var("SPLATCRAFT_SHARP");
+    }
+
+    #[test]
+    fn sharp_refuses_bad_input_before_running_anything() {
+        let _g = crate::ENV_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let d = tempfile::tempdir().unwrap();
+        let fake_exe = d.path().join("sharp.exe");
+        std::fs::write(&fake_exe, b"bin").unwrap();
+        let photo = d.path().join("cup.jpg");
+        std::fs::write(&photo, b"jpg").unwrap();
+        let doc = d.path().join("notes.txt");
+        std::fs::write(&doc, b"txt").unwrap();
+        std::env::set_var("SPLATCRAFT_SHARP", &fake_exe);
+        std::env::set_var("SPLATCRAFT_DATA", d.path().join("data"));
+        std::env::remove_var("SPLATCRAFT_ROOT");
+        let p = photo.to_string_lossy();
+
+        let missing =
+            sharp(&json!({"action": "plan", "image": d.path().join("x.jpg").to_string_lossy()}));
+        assert_eq!(missing.unwrap_err().error_type(), "not_found");
+        let not_image = sharp(&json!({"action": "plan", "image": doc.to_string_lossy()}));
+        assert_eq!(not_image.unwrap_err().error_type(), "invalid");
+        let bad_out = sharp(
+            &json!({"action": "plan", "image": p, "output": d.path().join("o.glb").to_string_lossy()}),
+        );
+        assert_eq!(bad_out.unwrap_err().error_type(), "invalid");
+        let bad_dev = sharp(&json!({"action": "plan", "image": p, "device": "tpu"}));
+        assert_eq!(bad_dev.unwrap_err().error_type(), "invalid");
+        let exists = d.path().join("cup.sharp.ply");
+        std::fs::write(&exists, b"ply").unwrap();
+        assert!(sharp(&json!({"action": "plan", "image": p})).is_err());
+        assert!(sharp(&json!({"action": "plan", "image": p, "overwrite": true})).is_ok());
+        let cpu =
+            sharp(&json!({"action": "plan", "image": p, "overwrite": true, "device": "default"}))
+                .unwrap();
+        assert!(!cpu["args"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a == "--device"));
+
+        // A wrong override is "not found", not a silent fallback to PATH.
+        std::env::set_var("SPLATCRAFT_SHARP", d.path().join("gone.exe"));
+        let gone = sharp(&json!({"action": "plan", "image": p, "overwrite": true}));
+        assert_eq!(gone.unwrap_err().error_type(), "unsupported");
         std::env::remove_var("SPLATCRAFT_SHARP");
     }
 }

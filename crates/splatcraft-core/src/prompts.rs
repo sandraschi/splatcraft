@@ -236,4 +236,40 @@ mod tests {
         assert_eq!(del["deleted"], "misty-courtyard");
         assert_eq!(del["count"], 0);
     }
+
+    #[test]
+    fn save_updates_in_place_and_bad_input_is_refused() {
+        let _g = crate::ENV_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let d = tempfile::tempdir().unwrap();
+        std::env::set_var("SPLATCRAFT_DATA", d.path());
+        std::env::remove_var("SPLATCRAFT_ROOT");
+
+        prompts(&json!({"action": "save", "name": "Cave", "prompt": "a dark cave"})).unwrap();
+        let again =
+            prompts(&json!({"action": "save", "name": "Cave", "prompt": "a lit cave"})).unwrap();
+        assert_eq!(
+            again["count"], 1,
+            "same name, same id: updated, not duplicated"
+        );
+        let l = prompts(&json!({"action": "list"})).unwrap();
+        assert_eq!(l["items"][0]["prompt"], "a lit cave");
+        assert_eq!(l["items"][0]["model"], "marble-1.1");
+
+        let empty = prompts(&json!({"action": "save", "name": " ", "prompt": "x"})).unwrap_err();
+        assert_eq!(empty.error_type(), "invalid");
+        let missing = prompts(&json!({"action": "delete", "id": "nope"})).unwrap_err();
+        assert_eq!(missing.error_type(), "not_found");
+        assert!(prompts(&json!({"action": "bogus"})).is_err());
+
+        // A corrupt file is an error, and saving does not overwrite it.
+        std::fs::write(d.path().join("prompts.json"), "[{ broken").unwrap();
+        assert!(prompts(&json!({"action": "list"})).is_err());
+        assert!(prompts(&json!({"action": "save", "name": "x", "prompt": "y"})).is_err());
+        assert_eq!(
+            std::fs::read_to_string(d.path().join("prompts.json")).unwrap(),
+            "[{ broken"
+        );
+    }
 }

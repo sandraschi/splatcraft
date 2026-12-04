@@ -253,4 +253,36 @@ mod tests {
         assert!(validate_tag("curated").is_ok());
         assert!(validate_tag("invalid-tag").is_err());
     }
+
+    #[test]
+    fn sparse_entries_and_queries_do_not_panic() {
+        let e = format_entry(&json!({"id": "w-1"}));
+        assert_eq!(e["display_name"], "w-1", "falls back to the id");
+        assert_eq!(e["owner"], "");
+        assert_eq!(e["spz_urls"].as_array().map(Vec::len), Some(0));
+        assert_eq!(e["marble_url"], "https://marble.worldlabs.ai/world/w-1");
+        assert!(matches_query(&e, "   "), "blank query matches everything");
+        // Original text prompt is used when the structured one is absent.
+        let o = format_entry(
+            &json!({"id": "w-2", "generation_input": {"original_text_prompt": "red barn"}}),
+        );
+        assert!(matches_query(&o, "barn"));
+    }
+
+    #[test]
+    fn download_refuses_non_https_and_cleans_names_without_network() {
+        let d = tempfile::tempdir().unwrap();
+        let r = download_public_spz("http://example.com/a.spz", d.path(), "a", false);
+        assert!(matches!(r, Err(WorldsError::Invalid(_))));
+        let r = download_public_spz("file:///etc/passwd", d.path(), "a", false);
+        assert!(matches!(r, Err(WorldsError::Invalid(_))));
+        assert_eq!(clean_stem("../../evil name"), "______evil_name");
+        assert_eq!(clean_stem(""), "gallery_world");
+        // An existing file is reported, not re-downloaded or overwritten.
+        std::fs::write(d.path().join("keep.spz"), b"x").unwrap();
+        let kept =
+            download_public_spz("https://example.invalid/k.spz", d.path(), "keep", false).unwrap();
+        assert_eq!(kept["status"], "exists");
+        assert_eq!(std::fs::read(d.path().join("keep.spz")).unwrap(), b"x");
+    }
 }

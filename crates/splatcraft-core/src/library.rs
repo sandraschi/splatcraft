@@ -208,15 +208,14 @@ pub fn library(args: &Value) -> Result<Value> {
     // 2. DIY trained job outputs recorded under <data>/jobs/*/job.json.
     collect_job_outputs(&data, &mut seen, &mut entries);
 
-    // 3. DIY scans under <SPLATCRAFT_TOOLS>/scans (if set).
-    if let Ok(tools) = std::env::var("SPLATCRAFT_TOOLS") {
-        if !tools.trim().is_empty() {
-            let scans = PathBuf::from(tools.trim()).join("scans");
-            roots.push(
-                json!({"source": "diy", "path": scans.to_string_lossy(), "exists": scans.is_dir()}),
-            );
-            walk_dir(&scans, Some("diy"), 0, &mut seen, &mut entries);
-        }
+    // 3. DIY scans under <tools dir>/scans. Same lookup as training and the
+    //    engine probe: SPLATCRAFT_TOOLS, then settings.json `tools_dir`, then ./tools.
+    if let Some(tools) = crate::train::tools_dir() {
+        let scans = tools.join("scans");
+        roots.push(
+            json!({"source": "diy", "path": scans.to_string_lossy(), "exists": scans.is_dir()}),
+        );
+        walk_dir(&scans, Some("diy"), 0, &mut seen, &mut entries);
     }
 
     // 4. Optional extra directories from caller.
@@ -327,6 +326,20 @@ mod tests {
         assert_eq!(diy_only["count"], 1);
         assert_eq!(diy_only["items"][0]["name"], "plant");
         assert_eq!(diy_only["items"][0]["format"], "ply");
+
+        // Same scan with only the stored tools_dir (no env var): the library
+        // must use the same lookup as training and the engine probe.
+        std::env::remove_var("SPLATCRAFT_TOOLS");
+        crate::settings::settings_op(
+            &json!({"action": "set", "tools_dir": tools.to_string_lossy()}),
+        )
+        .unwrap();
+        let from_settings = library(&json!({"source": "diy"})).unwrap();
+        assert_eq!(
+            from_settings["count"], 1,
+            "settings.json tools_dir is honoured"
+        );
+        std::env::set_var("SPLATCRAFT_TOOLS", &tools);
 
         assert!(library(&json!({"source": "bogus"})).is_err());
         assert!(library(&json!({"action": "delete"})).is_err());

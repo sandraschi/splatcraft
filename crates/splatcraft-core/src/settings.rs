@@ -26,14 +26,29 @@ pub fn settings_path() -> Result<PathBuf> {
     Ok(data_dir()?.join("settings.json"))
 }
 
+/// Stored settings, or an error when `settings.json` exists but cannot be read
+/// or parsed. A missing or empty file is not an error (nothing stored yet).
+pub fn load_checked() -> Result<Settings> {
+    let path = settings_path()?;
+    if !path.exists() {
+        return Ok(Settings::default());
+    }
+    let text = std::fs::read_to_string(&path)?;
+    if text.trim().is_empty() {
+        return Ok(Settings::default());
+    }
+    serde_json::from_str(&text).map_err(|e| {
+        Error::Invalid(format!(
+            "{} is unreadable ({e}); fix or delete it, splatcraft will not overwrite it",
+            path.display()
+        ))
+    })
+}
+
+/// Lenient read for the effective values: an unreadable file counts as
+/// nothing stored. `settings_op` reports the problem (see `load_checked`).
 pub fn load() -> Settings {
-    let Ok(path) = settings_path() else {
-        return Settings::default();
-    };
-    let Ok(text) = std::fs::read_to_string(path) else {
-        return Settings::default();
-    };
-    serde_json::from_str(&text).unwrap_or_default()
+    load_checked().unwrap_or_default()
 }
 
 pub fn save(s: &Settings) -> Result<PathBuf> {
@@ -84,7 +99,7 @@ pub fn settings_op(args: &Value) -> Result<Value> {
     let action = args.get("action").and_then(Value::as_str).unwrap_or("get");
     match action {
         "get" => {
-            let stored = load();
+            let stored = load_checked()?;
             let (cap, cap_source) = effective_marble_cap();
             let (tools, tools_source) = effective_tools_dir();
             Ok(json!({
@@ -100,7 +115,8 @@ pub fn settings_op(args: &Value) -> Result<Value> {
             }))
         }
         "set" => {
-            let mut s = load();
+            // Never overwrite a file we could not read: that would lose its contents.
+            let mut s = load_checked()?;
             if let Some(v) = args.get("marble_cap") {
                 if v.is_null() {
                     s.marble_cap = None;
@@ -184,5 +200,33 @@ mod tests {
         let (cap, src) = effective_marble_cap();
         assert_eq!((cap, src), (3000, "env"));
         std::env::remove_var("SPLATCRAFT_MARBLE_CAP");
+
+        // Clearing a value with null.
+        let c = settings_op(&json!({"action": "set", "marble_cap": null})).unwrap();
+        assert_eq!(c["effective"]["marble_cap_source"], "default");
+        assert!(settings_op(&json!({"action": "set", "marble_cap": -5})).is_err());
+        assert!(settings_op(&json!({"action": "set", "marble_cap": 2_000_000})).is_err());
+        assert!(settings_op(&json!({"action": "bogus"})).is_err());
+    }
+
+    #[test]
+    fn corrupt_settings_are_reported_and_never_overwritten() {
+        let _g = crate::ENV_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let d = tempfile::tempdir().unwrap();
+        std::env::set_var("SPLATCRAFT_DATA", d.path());
+        std::env::remove_var("SPLATCRAFT_ROOT");
+        std::env::remove_var("SPLATCRAFT_MARBLE_CAP");
+        let path = d.path().join("settings.json");
+        std::fs::write(&path, "{ not json").unwrap();
+
+        let g = settings_op(&json!({"action": "get"})).unwrap_err();
+        assert_eq!(g.error_type(), "invalid");
+        assert!(g.to_string().contains("unreadable"));
+        assert!(settings_op(&json!({"action": "set", "marble_cap": 100})).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ not json");
+        // Effective values fall back to defaults, never to garbage.
+        assert_eq!(effective_marble_cap(), (DEFAULT_CAP, "default"));
     }
 }

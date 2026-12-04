@@ -89,28 +89,62 @@ pub fn run<T: Transport>(args: &Value, make: impl FnOnce() -> Result<T>) -> Resu
     }
 }
 
+/// Hint shown when no World Labs key is set anywhere.
+const NO_KEY_HINT: &str = "no World Labs API key set: use Settings > World Labs in the app, \
+                           or run `splatcraft-cli secret set worlds`";
+
 fn account_view<T: Transport>(make: impl FnOnce() -> Result<T>) -> Result<Value> {
-    let key_status = crate::secrets::status().unwrap_or_default();
-    let key_row = key_status["secrets"]
-        .as_array()
-        .and_then(|a| a.iter().find(|r| r["name"] == "worlds"));
-    let key_set = key_row.and_then(|r| r["set"].as_bool()).unwrap_or(false);
-    let key_source = key_row.and_then(|r| r["source"].as_str());
+    account_view_with(crate::secrets::status(), make)
+}
+
+/// `status` is the result of `secrets::status()`, passed in so tests do not
+/// read the real credential store.
+fn account_view_with<T: Transport>(
+    status: Result<Value>,
+    make: impl FnOnce() -> Result<T>,
+) -> Result<Value> {
+    // A failed status read is reported, never mistaken for "no key".
+    let (key_set, key_source, key_error) = match &status {
+        Ok(st) => {
+            let row = st["secrets"]
+                .as_array()
+                .and_then(|a| a.iter().find(|r| r["name"] == "worlds"));
+            (
+                row.and_then(|r| r["set"].as_bool()).unwrap_or(false),
+                row.and_then(|r| r["source"].as_str()).map(str::to_string),
+                None,
+            )
+        }
+        Err(e) => (false, None, Some(e.to_string())),
+    };
 
     let l = Ledger::in_dir(&data_dir()?);
     let spent = l.spent()?;
     let (cap_val, cap_source) = crate::settings::effective_marble_cap();
 
-    let (api_reachable, credits_val, credits_error) =
-        match make().and_then(|t| Ok(Marble { t }.credits()?)) {
-            Ok(c) => (true, Some(c), None),
-            Err(e) => (false, None, Some(e.to_string())),
-        };
+    // api_reachable: true when World Labs answered (even with 401/402),
+    // false on a network failure, null when no call was made.
+    let (api_reachable, credits_val, credits_error) = if !key_set && key_error.is_none() {
+        (Value::Null, None, Some(NO_KEY_HINT.to_string()))
+    } else {
+        match make() {
+            Err(e) => (Value::Null, None, Some(e.to_string())),
+            Ok(t) => match (Marble { t }).credits() {
+                Ok(c) => (json!(true), Some(c), None),
+                Err(e) => {
+                    let e = Error::from(e);
+                    let reached = e.error_type() != "network";
+                    (json!(reached), None, Some(e.to_string()))
+                }
+            },
+        }
+    };
 
     Ok(json!({
         "success": true,
         "key_set": key_set,
         "key_source": key_source,
+        "key_error": key_error,
         "api_reachable": api_reachable,
         "credits": credits_val,
         "credits_error": credits_error,
@@ -536,6 +570,64 @@ mod tests {
 
     fn no_net() -> Result<Fake> {
         Err(Error::Invalid("network must not be touched".into()))
+    }
+
+    fn key_status(set: bool, source: &str) -> Result<Value> {
+        Ok(json!({"success": true, "secrets": [
+            {"name": "worlds", "env": "WORLDLABS_API_KEY", "set": set,
+             "source": if set { json!(source) } else { Value::Null }}
+        ]}))
+    }
+
+    #[test]
+    fn account_without_key_makes_no_call_and_says_how_to_fix() {
+        with_data(None, |_| {
+            let r = account_view_with(key_status(false, ""), no_net).unwrap();
+            assert_eq!(r["key_set"], false);
+            assert!(r["api_reachable"].is_null());
+            let msg = r["credits_error"].as_str().unwrap();
+            assert!(msg.contains("Settings > World Labs"), "{msg}");
+            assert!(!msg.contains("network must not be touched"));
+            assert_eq!(r["ledger"]["cap_credits"], 4500);
+        });
+    }
+
+    #[test]
+    fn account_with_key_reads_the_live_balance() {
+        with_data(Some("6000"), |_| {
+            let mk = || {
+                let f = Fake::default();
+                f.queue_get("/credits", json!({"remaining_credits": 7400}));
+                Ok(f)
+            };
+            let r = account_view_with(key_status(true, "credential_store"), mk).unwrap();
+            assert_eq!(r["api_reachable"], true);
+            assert_eq!(r["credits"]["remaining_credits"], 7400);
+            assert_eq!(r["key_source"], "credential_store");
+            assert_eq!(r["ledger"]["cap_source"], "env");
+            assert_eq!(r["ledger"]["headroom_credits"], 6000);
+        });
+    }
+
+    #[test]
+    fn account_api_error_still_counts_as_reached() {
+        with_data(None, |_| {
+            // Unscripted GET: the fake answers like the API with a 404.
+            let r = account_view_with(key_status(true, "env"), || Ok(Fake::default())).unwrap();
+            assert_eq!(r["api_reachable"], true);
+            assert!(r["credits"].is_null());
+            assert!(r["credits_error"].is_string());
+        });
+    }
+
+    #[test]
+    fn account_reports_a_failed_key_status_instead_of_hiding_it() {
+        with_data(None, |_| {
+            let st = Err(Error::Io("credential store locked".into()));
+            let r = account_view_with(st, no_net).unwrap();
+            assert_eq!(r["key_error"], "credential store locked");
+            assert_eq!(r["key_set"], false);
+        });
     }
 
     #[test]
