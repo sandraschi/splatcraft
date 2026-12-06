@@ -12,6 +12,7 @@
 //! the host allows it, so the helper also survives the host's job object.
 //!
 //! Helpers started this way have no stdout/stderr: they write their own logs.
+//! `spawn` also starts visible apps (Blender, Unity, Godot) the same way.
 
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -52,12 +53,34 @@ pub(crate) fn arg_line(args: &[&str]) -> String {
         .join(" ")
 }
 
-const PS_SCRIPT: &str = "Start-Process -FilePath $env:SPLATCRAFT_LAUNCH_EXE \
-     -ArgumentList $env:SPLATCRAFT_LAUNCH_ARGS -WindowStyle Hidden -PassThru | Out-Null";
+const PS_SCRIPT: &str = "$a = @{ FilePath = $env:SPLATCRAFT_LAUNCH_EXE; \
+     WindowStyle = $env:SPLATCRAFT_LAUNCH_WINDOW; PassThru = $true }; \
+     if ($env:SPLATCRAFT_LAUNCH_ARGS) { $a.ArgumentList = $env:SPLATCRAFT_LAUNCH_ARGS }; \
+     (Start-Process @a).Id";
 
-/// Starts `exe args...` detached. Returns once the helper has been created.
-#[cfg(windows)]
+/// How the started program shows itself.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Window {
+    /// Background helpers (job-run, serve-run).
+    Hidden,
+    /// Apps the user looks at (Blender, Unity, Godot).
+    Normal,
+}
+
+/// Starts `exe args...` detached, hidden. Returns once it has been created.
 pub(crate) fn detached(exe: &Path, args: &[&str]) -> Result<()> {
+    spawn(exe, args, &[], Window::Hidden).map(|_| ())
+}
+
+/// Starts `exe args...` detached with extra environment variables; returns its
+/// process id when the platform reports one.
+#[cfg(windows)]
+pub(crate) fn spawn(
+    exe: &Path,
+    args: &[&str],
+    env: &[(&str, &str)],
+    window: Window,
+) -> Result<Option<u32>> {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
@@ -66,8 +89,17 @@ pub(crate) fn detached(exe: &Path, args: &[&str]) -> Result<()> {
         cmd.args(["-NoProfile", "-NonInteractive", "-Command", PS_SCRIPT])
             .env("SPLATCRAFT_LAUNCH_EXE", exe)
             .env("SPLATCRAFT_LAUNCH_ARGS", arg_line(args))
+            .env(
+                "SPLATCRAFT_LAUNCH_WINDOW",
+                if window == Window::Hidden {
+                    "Hidden"
+                } else {
+                    "Normal"
+                },
+            )
+            .envs(env.iter().copied())
             .stdin(Stdio::null())
-            .stdout(Stdio::null())
+            .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .creation_flags(flags);
         cmd
@@ -90,21 +122,77 @@ pub(crate) fn detached(exe: &Path, args: &[&str]) -> Result<()> {
             String::from_utf8_lossy(&out.stderr).trim()
         )));
     }
-    Ok(())
+    Ok(String::from_utf8_lossy(&out.stdout)
+        .trim()
+        .parse::<u32>()
+        .ok())
 }
 
 /// Unix: the child gets only the descriptors we hand it (std sets
 /// close-on-exec on everything else).
 #[cfg(not(windows))]
-pub(crate) fn detached(exe: &Path, args: &[&str]) -> Result<()> {
+pub(crate) fn spawn(
+    exe: &Path,
+    args: &[&str],
+    env: &[(&str, &str)],
+    _window: Window,
+) -> Result<Option<u32>> {
     Command::new(exe)
         .args(args)
+        .envs(env.iter().copied())
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .map(|_| ())
+        .map(|c| Some(c.id()))
         .map_err(|e| Error::Io(format!("cannot start {}: {e}", exe.display())))
+}
+
+/// True while process `pid` exists and its image name contains `name_hint`
+/// (guards against a reused process id).
+#[cfg(windows)]
+pub(crate) fn alive(pid: u32, name_hint: &str) -> bool {
+    use std::os::windows::process::CommandExt;
+    Command::new("tasklist")
+        .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .creation_flags(0x0800_0000)
+        .output()
+        .is_ok_and(|o| {
+            let s = String::from_utf8_lossy(&o.stdout).to_ascii_lowercase();
+            s.contains(&format!("\"{pid}\"")) && s.contains(&name_hint.to_ascii_lowercase())
+        })
+}
+
+/// True when a process with this image name (e.g. `Resonite.exe`) runs.
+#[cfg(windows)]
+pub(crate) fn image_running(image: &str) -> bool {
+    use std::os::windows::process::CommandExt;
+    Command::new("tasklist")
+        .args(["/FI", &format!("IMAGENAME eq {image}"), "/FO", "CSV", "/NH"])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .creation_flags(0x0800_0000)
+        .output()
+        .is_ok_and(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .to_ascii_lowercase()
+                .contains(&format!("\"{}\"", image.to_ascii_lowercase()))
+        })
+}
+
+#[cfg(not(windows))]
+pub(crate) fn image_running(_image: &str) -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+pub(crate) fn alive(pid: u32, name_hint: &str) -> bool {
+    std::fs::read_to_string(format!("/proc/{pid}/cmdline")).is_ok_and(|c| {
+        c.to_ascii_lowercase()
+            .contains(&name_hint.to_ascii_lowercase())
+    })
 }
 
 #[cfg(test)]

@@ -221,9 +221,27 @@ Phase 8a - Exports and hand-offs
       as aras-p/UnityGaussianSplatting), and splat/collider alignment in Unity is unverified.
 - [x] Found on the way: Blender `open=true` kept the caller's pipe (Blender stays open); it now
       starts through `launch::detached`.
-- [ ] Export to Resonite and Overte (the op returns `unsupported` for them today).
-- [ ] Launch the Marble Adventure Godot hub.
-- [ ] DCC autostart: start the target app or its MCP bridge if it is not running.
+- [x] Export to Overte (2026-12-06), through XRCraft (`xr.rs` MCP stdio client; XRCraft owns the
+      Overte and Resonite drivers, splatcraft carries no copy): asset server URL for the .glb,
+      bridge install and wait, Model entity, optional panorama Zone. Overte has no splat renderer,
+      so the splat itself is not placed. Live on Goliath (Overte 2026.10.1, headless): entity read
+      back with our modelURL at the given position, warm (5 s) and cold with autostart (25 s); the
+      test removed its entity and bridge registration. Not verified: the model rendering in a
+      desktop Interface client.
+- [x] Export to Resonite (2026-12-06), through XRCraft: splat as an asset-server URL to paste
+      (Resonite imports PLY/SPZ splats itself; ResoniteLink has no file import), collider as
+      ResoniteLink mesh-JSON (`gltf` crate, node transforms applied, Z negated and winding
+      reversed as resonite-mcp verified live). Unit-tested; **not run live**: needs Resonite
+      hosting a world with ResoniteLink enabled (Sandra), same as XRCraft's own pending live test.
+- [x] Marble Adventure Godot hub (2026-12-06): `hub action=status|launch` (CLI `hub`, MCP
+      `splat_hub`), ensure-before-open with a tracked pid; only MARBLE_ACCESS_MODE,
+      SPARK_BASE_URL and WORLDLABS_API_URL pass from `competition/.env`. Live: launched, window
+      `Marble Adventure (DEBUG)`, second launch reported it running, close detected.
+- [x] DCC autostart (2026-12-06): Overte `autostart` starts a local domain-server and
+      assignment-client (live-tested cold start); Resonite `autostart` starts it through Steam
+      and stops with what to do next (not run live); Unity `open`, hub `launch`; Blender runs in
+      the background and needs none. Found live: `Start-Process` rejects an empty argument list
+      (fixed), and visible apps were started hidden (Blender and Unity `open` fixed).
 
 Phase 8b - VR / spatial
 - [ ] Place an avatar (avatar-mcp) into a world; spawn an agent avatar.

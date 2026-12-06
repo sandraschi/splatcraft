@@ -12,6 +12,8 @@ pub mod engines;
 pub mod error;
 pub mod export;
 pub mod export_unity;
+pub mod export_xr;
+pub mod hub;
 pub(crate) mod launch;
 pub mod library;
 pub mod ops;
@@ -26,6 +28,7 @@ pub mod studio;
 pub mod train;
 pub mod trellis;
 pub mod worlds;
+pub mod xr;
 
 /// Tests that change process environment variables take this lock.
 #[cfg(test)]
@@ -69,6 +72,7 @@ pub const OPS: &[&str] = &[
     "trellis",
     "export",
     "serve",
+    "hub",
 ];
 
 /// Run `op` with JSON `args`. The only function front ends need.
@@ -94,6 +98,7 @@ pub fn dispatch(op: &str, args: &Value) -> Result<Value> {
         "trellis" => trellis::trellis(args),
         "export" => export::export(args),
         "serve" => serve::serve(args),
+        "hub" => hub::hub(args),
         other => Err(Error::Invalid(format!(
             "unknown op '{other}' (known: {})",
             OPS.join(", ")

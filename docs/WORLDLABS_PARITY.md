@@ -79,10 +79,10 @@ web-app credits. Every place that shows a balance must say so.
 |---|---|---|---|
 | `/export/blender` (spz + glb, then blender-mcp) | `export target=blender`: .blend via background Blender (CLI, MCP `splat_export`, Library button). The original posted to blender-mcp routes that do not exist, so splatcraft's version is the first working one | Have | 8 |
 | `/export/unity3d` (posted to unity3d-mcp `/api/worldlabs/import`, a route that does not exist) | `export target=unity3d`: files into `Assets/SplatCraft/<name>/`, optional glTFast, headless verify | Have | 8 |
-| `/export/resonite` (local-proxied asset URLs to a running client) | none | Missing | 8 |
-| `/export/overte`, `/export/overte/status` | none | Missing | 8 |
-| `/marble-adventure/launch`, `/status` (Godot hub) | none | Missing | 8 |
-| DCC autostart (`dcc_launcher.py`) | none | Missing | 8 |
+| `/export/resonite` (OSC to a receiver Resonite does not have) | `export target=resonite` via XRCraft: splat URL to paste, collider via ResoniteLink mesh-JSON | Have (live run pending) | 8 |
+| `/export/overte`, `/export/overte/status` | `export target=overte` via XRCraft: Model entity from the asset server, panorama Zone (no splat renderer in Overte) | Have (live-tested headless) | 8 |
+| `/marble-adventure/launch`, `/status` (Godot hub) | `hub action=launch|status` | Have (live-tested) | 8 |
+| DCC autostart (`dcc_launcher.py`) | `autostart` for overte (local domain) and resonite (Steam), Unity `open`, hub `launch` | Have | 8 |
 | `/handoff` CORS proxy for the Spark web viewer | native wgpu viewport; a localhost asset server is still needed for Resonite/Overte | N/A + Have (`serve`, 127.0.0.1:11093, no CORS by design) | 8 |
 
 ## VR / spatial and media sources

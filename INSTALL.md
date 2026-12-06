@@ -202,7 +202,17 @@ Unity headless on the project and check the import (close the project in the edi
 `--open` to open it in Unity. splatcraft finds the editor version the project asks for in Unity
 Hub, or uses `SPLATCRAFT_UNITY`. Unity cannot render the splat by itself: install a Gaussian-splat
 package (for example aras-p/UnityGaussianSplatting) and create its asset from the `.ply`.
-Resonite and Overte exports are not built yet.
+Resonite and Overte go through XRCraft (github.com/sandraschi/xrcraft): put `xrcraft-mcp` on PATH,
+in the tools folder, or set `SPLATCRAFT_XRCRAFT`. `export target=resonite` starts the asset server and
+returns `splat_url`: paste it into your Resonite world (Ctrl+V) and Resonite imports the splat; the
+collider is placed through ResoniteLink (host a world and enable ResoniteLink in its session
+settings first; `--autostart` starts Resonite through Steam). `export target=overte` places the
+collider `.glb` as a Model (and `--pano` as a skybox) in a local Overte domain; `--autostart`
+starts domain-server and assignment-client if none runs. Overte cannot show splats. All URLs
+are 127.0.0.1, so only apps on this computer can load them.
+
+`splatcraft-cli hub launch --project <marble-adventure folder>` starts the Marble Adventure Godot hub
+(Godot from `SPLATCRAFT_GODOT`, PATH, the tools folder or `~/.local/bin`).
 
 ## Local asset server (optional, off by default)
 

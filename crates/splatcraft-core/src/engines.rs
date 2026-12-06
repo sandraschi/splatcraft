@@ -61,6 +61,7 @@ const ENGINES: &[(&str, &str, &[&str], &str)] = &[
 /// sharp and trellis are Python environments), so they report no version
 /// rather than a guess.
 const VERSION_FLAGS: &[(&str, &[&str])] = &[
+    ("godot", &["--version"]),
     ("brush", &["--version"]),
     ("colmap", &["help"]),
     ("ffmpeg", &["-version"]),
@@ -155,6 +156,13 @@ pub fn engine_status() -> Value {
     engines.push(crate::sharp::sharp_engine());
     engines.push(crate::trellis::trellis_engine());
     engines.push(crate::export::blender_engine());
+    engines.push(crate::xr::xrcraft_engine());
+    engines.push(match crate::hub::find_godot() {
+        Some(p) => json!({"engine": "godot", "status": "up", "path": p.to_string_lossy(),
+                          "purpose": "runs the Marble Adventure hub (hub op)"}),
+        None => json!({"engine": "godot", "status": "down", "override": "SPLATCRAFT_GODOT",
+                       "searched": ["godot", "~/.local/bin/godot"], "purpose": "runs the Marble Adventure hub (hub op)"}),
+    });
     let up = engines.iter().filter(|e| e["status"] == "up").count();
     json!({
         "success": true,
@@ -198,7 +206,7 @@ mod tests {
     fn status_shape() {
         let v = engine_status();
         assert_eq!(v["success"], true);
-        assert_eq!(v["total"], ENGINES.len() + 3); // + sharp, trellis, blender
+        assert_eq!(v["total"], ENGINES.len() + 5); // + sharp, trellis, blender, xrcraft, godot
         assert!(v["engines"]
             .as_array()
             .unwrap()

@@ -302,7 +302,7 @@ pub fn tools_list() -> Value {
         }));
         tools.push(json!({
             "name": "splat_export",
-            "description": "Hand a splat and its collider mesh to another app. A .glb next to the splat (Marble's collider) is used automatically unless mesh_auto=false; plan=true shows what would happen without doing it. target=blender: background Blender imports the collider and the splat (as a PLY point cloud, rotated into Blender's Z-up frame) and saves a .blend (output); no add-on or running Blender needed; open=true opens it in Blender. target=unity3d: copies the splat (as 3DGS PLY) and the .glb collider into <project>/Assets/SplatCraft/<name>/ with a splatcraft.json; add_gltfast=true adds Unity glTFast to the project's manifest so the collider imports as a model; verify=true runs Unity headless on the project and checks the import log (refused while the project is open in an editor); open=true opens the project in Unity. Unity has no built-in splat renderer. Targets resonite and overte return unsupported (not built yet).",
+            "description": "Hand a splat and its collider mesh to another app. A .glb next to the splat (Marble's collider) is used automatically unless mesh_auto=false; plan=true shows what would happen without doing it. target=blender: background Blender imports the collider and the splat (as a PLY point cloud, rotated into Blender's Z-up frame) and saves a .blend (output); no add-on or running Blender needed; open=true opens it in Blender. target=unity3d: copies the splat (as 3DGS PLY) and the .glb collider into <project>/Assets/SplatCraft/<name>/ with a splatcraft.json; add_gltfast=true adds Unity glTFast to the project's manifest so the collider imports as a model; verify=true runs Unity headless on the project and checks the import log (refused while the project is open in an editor); open=true opens the project in Unity. Unity has no built-in splat renderer. target=resonite (through XRCraft): starts splatcraft's 127.0.0.1 asset server and returns splat_url to paste into the Resonite world (Resonite imports PLY/SPZ splats itself; ResoniteLink cannot import files), and places the .glb collider via ResoniteLink mesh-JSON (port: ResoniteLink port, default discovered). target=overte (through XRCraft): Overte has no splat renderer; places the .glb as a Model entity loaded from the asset server and, with pano, a Zone skybox; needs a running domain-server and assignment-client. Both: position [x,y,z], name; URLs are 127.0.0.1 so only clients on this computer can load them.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -312,14 +312,29 @@ pub fn tools_list() -> Value {
                     "mesh_auto": {"type": "boolean", "default": true},
                     "output": {"type": "string", "description": "blender: must end in .blend. Defaults beside the splat."},
                     "project": {"type": "string", "description": "unity3d: Unity project folder (or SPLATCRAFT_UNITY_PROJECT)"},
-                    "name": {"type": "string", "description": "unity3d: folder name under Assets/SplatCraft"},
+                    "name": {"type": "string", "description": "unity3d: folder under Assets/SplatCraft; resonite/overte: object name"},
                     "add_gltfast": {"type": "boolean", "default": false},
                     "verify": {"type": "boolean", "default": false},
+                    "pano": {"type": "string", "description": "overte: panorama image for a Zone skybox"},
+                    "position": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+                    "port": {"type": "integer", "description": "resonite: ResoniteLink port; default discovered"},
+                    "autostart": {"type": "boolean", "default": false, "description": "overte: start a local domain-server and assignment-client if none answers; resonite: start Resonite through Steam and stop (host a world, enable ResoniteLink, run again)"},
                     "overwrite": {"type": "boolean", "default": false},
                     "open": {"type": "boolean", "default": false},
                     "plan": {"type": "boolean", "default": false}
                 },
                 "required": ["target"]
+            }
+        }));
+        tools.push(json!({
+            "name": "splat_hub",
+            "description": "Marble Adventure Godot hub (worldlabs-mcp competition/marble-adventure). action=status: is the hub splatcraft started still running. action=launch: start it in Godot unless it already runs. project: the marble-adventure folder (or SPLATCRAFT_HUB_PROJECT). Only MARBLE_ACCESS_MODE, SPARK_BASE_URL and WORLDLABS_API_URL are passed from the project's ../.env.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["status", "launch"], "default": "status"},
+                    "project": {"type": "string"}
+                }
             }
         }));
         tools.push(json!({
@@ -360,6 +375,7 @@ fn op_for(tool: &str) -> Option<&'static str> {
         "splat_trellis" => Some("trellis"),
         "splat_export" => Some("export"),
         "splat_serve" => Some("serve"),
+        "splat_hub" => Some("hub"),
         _ => None,
     }
 }
@@ -473,6 +489,7 @@ mod tests {
                 "splat_recipe",
                 "splat_trellis",
                 "splat_export",
+                "splat_hub",
                 "splat_serve"
             ]
         );

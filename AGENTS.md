@@ -24,7 +24,7 @@ so tools that write files must emit LF. After bulk writes, check:
 | `splatcraft-app` | L3 | egui desktop host, calls `dispatch` in-process, `--smoke` |
 
 CLI, MCP and app share `dispatch`. Never put logic in a front end.
-Ops: status, engine_status, inspect, convert, synth, edit, merge, render, worlds, library, prompts, settings, train, sharp, mesh, recolor, recipe, trellis, export, serve.
+Ops: status, engine_status, inspect, convert, synth, edit, merge, render, worlds, library, prompts, settings, train, sharp, mesh, recolor, recipe, trellis, export, serve, hub.
 
 Coordinate frames when handing data to other apps: splatcraft writes PLY in RDF (Y down);
 glTF and Marble's collider GLB are Y up (RUB). `mesh` builds its box in glTF's frame.
@@ -50,6 +50,8 @@ Check alignment with an off-centre splat: a centred one hides a flipped axis.
 - Long-lived helpers (`job-run`, `serve-run`) start only through `launch::detached`. On
   Windows that uses `Start-Process` so they do not inherit the caller's pipe handles (an
   MCP client would otherwise never see end-of-file). Do not switch back to `Command::spawn`.
+- Overte and Resonite are driven by XRCraft (`xr.rs` talks to `xrcraft-mcp mcp` over stdio).
+  Do not add a second Overte or Resonite driver here; extend XRCraft instead.
 - No em dashes in docs, code or commit messages.
 - Realistic AI-assisted timelines. A plan row is about an hour of agent work.
 

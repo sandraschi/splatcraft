@@ -9,8 +9,8 @@
 //! collider GLB is glTF (Y up), which Blender's importer turns to Z up. The
 //! splat object is rotated -90 degrees about X so both land in the same frame.
 //!
-//! Target `unity3d`: see `export_unity.rs`. Targets resonite and overte are not
-//! built yet and say so.
+//! Target `unity3d`: see `export_unity.rs`. Targets `resonite` and `overte` go
+//! through XRCraft: see `export_xr.rs`.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -26,7 +26,7 @@ use crate::paths::{resolve, str_arg};
 use crate::train::{abs, opt_str, tools_dir};
 use crate::worlds::data_dir;
 
-/// Export targets this op knows about. `blender` and `unity3d` are built.
+/// Export targets this op knows about; all four are built.
 pub const TARGETS: &[&str] = &["blender", "unity3d", "resonite", "overte"];
 
 /// Background Blender gets this long before it is killed.
@@ -152,8 +152,10 @@ pub fn export(args: &Value) -> Result<Value> {
     match target {
         "blender" => blender(args),
         "unity3d" => crate::export_unity::unity(args),
+        "resonite" => crate::export_xr::resonite(args),
+        "overte" => crate::export_xr::overte(args),
         other => Err(Error::Unsupported(format!(
-            "export to {other} is not built yet (Tier 8 of docs/TIERED_PLAN.md); blender and unity3d are"
+            "export to {other} is not built"
         ))),
     }
 }
@@ -343,7 +345,7 @@ fn blender(args: &Value) -> Result<Value> {
     if open {
         // Blender stays open: start it without our handles (see launch.rs).
         let out_s = output.to_string_lossy().into_owned();
-        crate::launch::detached(&exe, &[out_s.as_str()])
+        crate::launch::spawn(&exe, &[out_s.as_str()], &[], crate::launch::Window::Normal)
             .map_err(|e| Error::Io(format!("export worked, but Blender did not open: {e}")))?;
     }
     Ok(json!({

@@ -350,8 +350,13 @@ pub(crate) fn unity(args: &Value) -> Result<Value> {
     if open {
         if let Some(exe) = &editor {
             let p = project.to_string_lossy().into_owned();
-            crate::launch::detached(exe, &["-projectPath", p.as_str()])
-                .map_err(|e| Error::Io(format!("export worked, but Unity did not open: {e}")))?;
+            crate::launch::spawn(
+                exe,
+                &["-projectPath", p.as_str()],
+                &[],
+                crate::launch::Window::Normal,
+            )
+            .map_err(|e| Error::Io(format!("export worked, but Unity did not open: {e}")))?;
         }
     }
     let gltfast_now = has_gltfast(&manifest);

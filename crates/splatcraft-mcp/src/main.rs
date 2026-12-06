@@ -163,6 +163,18 @@ enum Cmd {
         /// unity3d: run Unity headless on the project and check the import log.
         #[arg(long)]
         verify: bool,
+        /// overte: panorama image for a Zone skybox.
+        #[arg(long)]
+        pano: Option<String>,
+        /// resonite / overte: where to place it, as x,y,z (default 0,0,0).
+        #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
+        position: Option<Vec<f64>>,
+        /// resonite: ResoniteLink port (default: discover the session).
+        #[arg(long)]
+        link_port: Option<u16>,
+        /// overte: start a local domain if none answers; resonite: start Resonite via Steam.
+        #[arg(long)]
+        autostart: bool,
     },
     /// Manage stored secrets (API keys). Typed by the owner; never exposed over MCP.
     Secret {
@@ -182,6 +194,14 @@ enum Cmd {
         /// Copy a file from outside the data folder into <data>/share first.
         #[arg(long)]
         share: bool,
+    },
+    /// Marble Adventure Godot hub: status or launch (ensure-before-open).
+    Hub {
+        #[arg(default_value = "status")]
+        action: String,
+        /// The marble-adventure Godot folder (or SPLATCRAFT_HUB_PROJECT).
+        #[arg(long)]
+        project: Option<String>,
     },
     /// Internal: run one queued job to the end (spawned by `train start`).
     #[command(name = "job-run", hide = true)]
@@ -452,13 +472,19 @@ fn main() {
             name,
             add_gltfast,
             verify,
+            pano,
+            position,
+            link_port,
+            autostart,
         } => run(
             "export",
             json!({"target": target, "input": input, "mesh": mesh,
                    "mesh_auto": !no_mesh_auto, "output": output,
                    "overwrite": overwrite, "open": open, "plan": plan,
                    "project": project, "name": name,
-                   "add_gltfast": add_gltfast, "verify": verify}),
+                   "add_gltfast": add_gltfast, "verify": verify,
+                   "pano": pano, "position": position, "port": link_port,
+                   "autostart": autostart}),
         ),
         Cmd::Trellis { args } => match read_steps(&args) {
             Ok(v) => run("trellis", v),
@@ -515,6 +541,7 @@ fn main() {
             "serve",
             json!({"action": action, "port": port, "path": path, "share": share}),
         ),
+        Cmd::Hub { action, project } => run("hub", json!({"action": action, "project": project})),
         Cmd::ServeRun { port } => match splatcraft_core::serve::run_server(port) {
             Ok(()) => 0,
             Err(e) => {
