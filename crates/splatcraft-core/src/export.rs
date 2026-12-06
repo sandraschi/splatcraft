@@ -9,7 +9,8 @@
 //! collider GLB is glTF (Y up), which Blender's importer turns to Z up. The
 //! splat object is rotated -90 degrees about X so both land in the same frame.
 //!
-//! Other targets (unity3d, resonite, overte) are not built yet and say so.
+//! Target `unity3d`: see `export_unity.rs`. Targets resonite and overte are not
+//! built yet and say so.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -25,7 +26,7 @@ use crate::paths::{resolve, str_arg};
 use crate::train::{abs, opt_str, tools_dir};
 use crate::worlds::data_dir;
 
-/// Export targets this op knows about. Only `blender` is built.
+/// Export targets this op knows about. `blender` and `unity3d` are built.
 pub const TARGETS: &[&str] = &["blender", "unity3d", "resonite", "overte"];
 
 /// Background Blender gets this long before it is killed.
@@ -148,15 +149,34 @@ pub fn export(args: &Value) -> Result<Value> {
             TARGETS.join(", ")
         )));
     }
-    if target != "blender" {
-        return Err(Error::Unsupported(format!(
-            "export to {target} is not built yet (Tier 8 of docs/TIERED_PLAN.md); blender is"
-        )));
+    match target {
+        "blender" => blender(args),
+        "unity3d" => crate::export_unity::unity(args),
+        other => Err(Error::Unsupported(format!(
+            "export to {other} is not built yet (Tier 8 of docs/TIERED_PLAN.md); blender and unity3d are"
+        ))),
     }
-    blender(args)
 }
 
-fn blender(args: &Value) -> Result<Value> {
+/// Splat and collider for an export: `input` (.ply/.spz), `mesh` (.glb/.gltf,
+/// or found next to the splat unless `mesh_auto=false`). At least one is set.
+pub(crate) struct Inputs {
+    pub input: Option<PathBuf>,
+    pub mesh: Option<PathBuf>,
+    pub mesh_source: &'static str,
+}
+
+impl Inputs {
+    /// The file that names the export (the splat, else the mesh).
+    pub fn anchor(&self) -> &Path {
+        self.input
+            .as_deref()
+            .or(self.mesh.as_deref())
+            .unwrap_or_else(|| Path::new("export"))
+    }
+}
+
+pub(crate) fn inputs(args: &Value) -> Result<Inputs> {
     let input = match opt_str(args, "input")? {
         Some(raw) => {
             let p = abs(resolve(raw)?)?;
@@ -174,7 +194,8 @@ fn blender(args: &Value) -> Result<Value> {
         .get("mesh_auto")
         .and_then(Value::as_bool)
         .unwrap_or(true);
-    let mesh = match opt_str(args, "mesh")? {
+    let given = opt_str(args, "mesh")?;
+    let mesh = match given {
         Some(raw) => {
             let p = abs(resolve(raw)?)?;
             if !p.is_file() {
@@ -188,6 +209,31 @@ fn blender(args: &Value) -> Result<Value> {
         None if mesh_auto => input.as_deref().and_then(sibling_mesh),
         None => None,
     };
+    if input.is_none() && mesh.is_none() {
+        return Err(Error::Invalid(
+            "give an input splat, a mesh, or both".into(),
+        ));
+    }
+    let mesh_source = if given.is_some() {
+        "given"
+    } else if mesh.is_some() {
+        "found next to the splat"
+    } else {
+        "none"
+    };
+    Ok(Inputs {
+        input,
+        mesh,
+        mesh_source,
+    })
+}
+
+fn blender(args: &Value) -> Result<Value> {
+    let Inputs {
+        input,
+        mesh,
+        mesh_source,
+    } = inputs(args)?;
     let Some(anchor) = input.as_ref().or(mesh.as_ref()) else {
         return Err(Error::Invalid(
             "give an input splat, a mesh, or both".into(),
@@ -250,7 +296,7 @@ fn blender(args: &Value) -> Result<Value> {
         "args": blender_args,
         "input": input.as_ref().map(|p| p.to_string_lossy().into_owned()),
         "mesh": mesh.as_ref().map(|p| p.to_string_lossy().into_owned()),
-        "mesh_source": if opt_str(args, "mesh")?.is_some() { "given" } else if mesh.is_some() { "found next to the splat" } else { "none" },
+        "mesh_source": mesh_source,
         "output": output.to_string_lossy(),
         "work_dir": work.to_string_lossy(),
         "open": open,
@@ -295,12 +341,9 @@ fn blender(args: &Value) -> Result<Value> {
         )));
     }
     if open {
-        Command::new(&exe)
-            .arg(&output)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
+        // Blender stays open: start it without our handles (see launch.rs).
+        let out_s = output.to_string_lossy().into_owned();
+        crate::launch::detached(&exe, &[out_s.as_str()])
             .map_err(|e| Error::Io(format!("export worked, but Blender did not open: {e}")))?;
     }
     Ok(json!({
@@ -318,7 +361,11 @@ fn blender(args: &Value) -> Result<Value> {
 
 /// Runs `exe args`, returns (exit code, combined stdout+stderr). Kills the
 /// process after `limit` and reports a timeout.
-fn run_with_timeout(exe: &Path, args: &[String], limit: Duration) -> Result<(Option<i32>, String)> {
+pub(crate) fn run_with_timeout(
+    exe: &Path,
+    args: &[String],
+    limit: Duration,
+) -> Result<(Option<i32>, String)> {
     let mut child = Command::new(exe)
         .args(args)
         .stdin(Stdio::null())

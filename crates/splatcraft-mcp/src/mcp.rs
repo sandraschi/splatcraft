@@ -302,15 +302,19 @@ pub fn tools_list() -> Value {
         }));
         tools.push(json!({
             "name": "splat_export",
-            "description": "Hand a splat and its collider mesh to another app. target=blender (built): background Blender imports the .glb collider and the splat (as a PLY point cloud, rotated into Blender's Z-up frame) and saves a .blend; no add-on or running Blender needed; the splat shows as points unless a Gaussian-splat add-on is installed. A .glb next to the splat (Marble's collider) is used automatically unless mesh_auto=false. plan=true shows the command without running. open=true opens the .blend in Blender afterwards. Targets unity3d, resonite, overte return unsupported (not built yet).",
+            "description": "Hand a splat and its collider mesh to another app. A .glb next to the splat (Marble's collider) is used automatically unless mesh_auto=false; plan=true shows what would happen without doing it. target=blender: background Blender imports the collider and the splat (as a PLY point cloud, rotated into Blender's Z-up frame) and saves a .blend (output); no add-on or running Blender needed; open=true opens it in Blender. target=unity3d: copies the splat (as 3DGS PLY) and the .glb collider into <project>/Assets/SplatCraft/<name>/ with a splatcraft.json; add_gltfast=true adds Unity glTFast to the project's manifest so the collider imports as a model; verify=true runs Unity headless on the project and checks the import log (refused while the project is open in an editor); open=true opens the project in Unity. Unity has no built-in splat renderer. Targets resonite and overte return unsupported (not built yet).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "target": {"type": "string", "enum": ["blender", "unity3d", "resonite", "overte"]},
                     "input": {"type": "string", "description": ".ply or .spz splat"},
-                    "mesh": {"type": "string", "description": ".glb or .gltf collider mesh"},
+                    "mesh": {"type": "string", "description": ".glb (or .gltf for blender) collider mesh"},
                     "mesh_auto": {"type": "boolean", "default": true},
-                    "output": {"type": "string", "description": "Must end in .blend. Defaults beside the splat."},
+                    "output": {"type": "string", "description": "blender: must end in .blend. Defaults beside the splat."},
+                    "project": {"type": "string", "description": "unity3d: Unity project folder (or SPLATCRAFT_UNITY_PROJECT)"},
+                    "name": {"type": "string", "description": "unity3d: folder name under Assets/SplatCraft"},
+                    "add_gltfast": {"type": "boolean", "default": false},
+                    "verify": {"type": "boolean", "default": false},
                     "overwrite": {"type": "boolean", "default": false},
                     "open": {"type": "boolean", "default": false},
                     "plan": {"type": "boolean", "default": false}

@@ -195,7 +195,14 @@ collider, using background Blender. Install Blender (4.x, blender.org); splatcra
 via `SPLATCRAFT_BLENDER`, PATH, the tools folder, or the newest install under
 `C:\Program Files\Blender Foundation`. No Blender add-on is needed; with a Gaussian-splat
 add-on installed you can render the splat properly. Check with `splatcraft-cli engines`.
-Unity3D, Resonite and Overte exports are not built yet.
+`export target=unity3d project=<Unity project>` copies the splat (as PLY) and its `.glb`
+collider into `Assets/SplatCraft/<name>/`. Add `--add-gltfast` so the collider imports as a
+model (it adds Unity glTFast to the project's `Packages/manifest.json`), `--verify` to run
+Unity headless on the project and check the import (close the project in the editor first),
+`--open` to open it in Unity. splatcraft finds the editor version the project asks for in Unity
+Hub, or uses `SPLATCRAFT_UNITY`. Unity cannot render the splat by itself: install a Gaussian-splat
+package (for example aras-p/UnityGaussianSplatting) and create its asset from the `.ply`.
+Resonite and Overte exports are not built yet.
 
 ## Local asset server (optional, off by default)
 

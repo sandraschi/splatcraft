@@ -151,6 +151,18 @@ enum Cmd {
         /// Show what would run, run nothing.
         #[arg(long)]
         plan: bool,
+        /// unity3d: the Unity project folder (or SPLATCRAFT_UNITY_PROJECT).
+        #[arg(long)]
+        project: Option<String>,
+        /// unity3d: folder name under Assets/SplatCraft (default: the splat's name).
+        #[arg(long)]
+        name: Option<String>,
+        /// unity3d: add Unity glTFast to Packages/manifest.json if missing.
+        #[arg(long)]
+        add_gltfast: bool,
+        /// unity3d: run Unity headless on the project and check the import log.
+        #[arg(long)]
+        verify: bool,
     },
     /// Manage stored secrets (API keys). Typed by the owner; never exposed over MCP.
     Secret {
@@ -436,11 +448,17 @@ fn main() {
             overwrite,
             open,
             plan,
+            project,
+            name,
+            add_gltfast,
+            verify,
         } => run(
             "export",
             json!({"target": target, "input": input, "mesh": mesh,
                    "mesh_auto": !no_mesh_auto, "output": output,
-                   "overwrite": overwrite, "open": open, "plan": plan}),
+                   "overwrite": overwrite, "open": open, "plan": plan,
+                   "project": project, "name": name,
+                   "add_gltfast": add_gltfast, "verify": verify}),
         ),
         Cmd::Trellis { args } => match read_steps(&args) {
             Ok(v) => run("trellis", v),

@@ -11,6 +11,7 @@ pub mod edit;
 pub mod engines;
 pub mod error;
 pub mod export;
+pub mod export_unity;
 pub(crate) mod launch;
 pub mod library;
 pub mod ops;

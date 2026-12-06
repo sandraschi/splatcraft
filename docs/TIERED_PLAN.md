@@ -210,7 +210,18 @@ Phase 8a - Exports and hand-offs
       Gaussian-splat add-on Blender shows the splat as points.
 - [x] Found and fixed on the way: `mesh` built its box in the input's frame, so a collider
       from a .ply was upside down in glTF; now always glTF Y-up.
-- [ ] Export to Unity3D, Resonite, Overte (the op returns `unsupported` for them today).
+- [x] Export to Unity3D (2026-12-06): `export target=unity3d project=...` copies the splat
+      (3DGS PLY) and the .glb collider into `Assets/SplatCraft/<name>/` with `splatcraft.json`;
+      `add_gltfast` adds Unity glTFast 6.18.0 to the manifest; `verify` runs Unity headless and
+      reads the `.meta` importers plus the log; `open` opens the project. Not via unity3d-mcp:
+      worldlabs-mcp posted to `/api/worldlabs/import`, which unity3d-mcp never served. Tested on
+      Goliath with Unity 6000.2.14f1 and a fresh project: plant splat (113,648) plus a `mesh`
+      collider, glTFast fetched and compiled, collider imported by glTFast's ScriptedImporter, no
+      errors, 34 s; repeat run 8 s. Open: Unity has no built-in splat renderer (needs a package such
+      as aras-p/UnityGaussianSplatting), and splat/collider alignment in Unity is unverified.
+- [x] Found on the way: Blender `open=true` kept the caller's pipe (Blender stays open); it now
+      starts through `launch::detached`.
+- [ ] Export to Resonite and Overte (the op returns `unsupported` for them today).
 - [ ] Launch the Marble Adventure Godot hub.
 - [ ] DCC autostart: start the target app or its MCP bridge if it is not running.
 
