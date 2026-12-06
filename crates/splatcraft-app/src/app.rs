@@ -37,6 +37,7 @@ struct UndoEntry {
     result: String,
 }
 
+use crate::panels::board::{BoardAction, BoardState};
 use crate::panels::library::{self, LibraryState};
 use crate::panels::new_splat::{self, NewSplatChoice};
 use crate::panels::worlds::{self, WorldsPanelState, WorldsUiEvent};
@@ -54,6 +55,7 @@ pub struct SplatApp {
     /// Shared craft skin (craft-biz-ui), saved in %LOCALAPPDATA%\splatcraft\skin.json.
     skin: SkinState,
     settings: SettingsState,
+    board: BoardState,
     active_dialog: Option<ActiveDialog>,
     palette_query: String,
     // Dock visibility (View / Window menus).
@@ -137,6 +139,7 @@ impl Default for SplatApp {
                 ..SkinState::default()
             },
             settings: SettingsState::default(),
+            board: BoardState::default(),
             active_dialog: None,
             palette_query: String::new(),
             show_toolbox: true,
@@ -813,6 +816,10 @@ impl SplatApp {
                     ui.checkbox(&mut self.show_train, "Training Jobs Panel");
                     ui.checkbox(&mut self.show_worlds, "Marble Worlds Panel");
                     ui.checkbox(&mut self.show_library, "Unified Library Panel");
+                    if ui.selectable_label(self.board.open, "Work Board").clicked() {
+                        self.board.toggle();
+                        ui.close();
+                    }
                     ui.separator();
                     if ui.button("Reset Camera (double-click)").clicked() {
                         self.view = View::default();
@@ -1606,8 +1613,14 @@ impl eframe::App for SplatApp {
             self.load_scene(frame);
         }
         handle_zoom(ui.ctx());
-        // Skin colours every frame, as devcraft does (cheap: one set_visuals).
+        // Skin colours every frame, as devcraft does (cheap: one set_visuals),
+        // and the same palette as suite tokens for craft-biz-ui widgets (kanban).
         self.skin.apply_to_ctx(ui.ctx());
+        craft_biz_ui::theme::set_tokens(ui.ctx(), self.skin.palette().tokens());
+        if let Some(BoardAction::OpenSplat(p)) = self.board.show(ui.ctx()) {
+            self.path = p;
+            self.pending_open = true;
+        }
         // Asset-server status for the tagline (file read + local probe, every 10 s).
         if self.settings.tick() {
             ui.ctx()

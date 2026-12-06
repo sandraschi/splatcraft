@@ -305,9 +305,14 @@ Phase 10a - First-run onboarding
       credits, DIY engines, optional LLM).
 
 Phase 10b - Kanban
-- [ ] Board of splat work using `craft-biz-ui`'s kanban: columns Capture -> Queued ->
-      Training / Generating -> Ready -> Edited -> Exported. Cards come from DIY train jobs and
-      World Labs operations; card actions open, retry, fetch, export. Persisted per data dir.
+- [x] Work board (2026-12-06): core `board` op (CLI `board`, MCP `splat_board`) builds cards from
+      train jobs, World Labs submissions (spend ledger) and the library; Queued and Working follow
+      the real state (failures shown blocked with the reason), finished cards move between Capture,
+      Ready, Edited and Exported (`<data>/board.json`); `refresh` checks pending World Labs
+      operations. App: View > Work Board (craft-biz-ui kanban, colours from the active skin via
+      `theme::set_tokens`), open a card in the viewport. Live: plant card listed, moved, and a
+      move into Working refused. Open: retry and export buttons on a card (use the Library and
+      Export panels for now).
 
 Phase 10c - Extensive help
 - [ ] In-app help browser (`craft-biz-ui` help) with topics: getting started, the two ways to

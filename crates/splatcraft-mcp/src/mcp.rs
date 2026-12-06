@@ -349,6 +349,15 @@ pub fn tools_list() -> Value {
             }}
         }));
         tools.push(json!({
+            "name": "splat_board",
+            "description": "Splat work board built from local state: DIY train jobs, World Labs submissions (spend ledger) and the library. Columns capture, queued, working, ready, edited, exported. action=get lists cards; action=move card=<id> column=<capture|ready|edited|exported> moves a finished card (queued and working follow the real state); action=refresh asks World Labs for pending operations (free status calls).",
+            "inputSchema": {"type": "object", "properties": {
+                "action": {"type": "string", "enum": ["get", "move", "refresh"], "default": "get"},
+                "card": {"type": "string"},
+                "column": {"type": "string", "enum": ["capture", "ready", "edited", "exported"]}
+            }}
+        }));
+        tools.push(json!({
             "name": "splat_hub",
             "description": "Marble Adventure Godot hub (worldlabs-mcp competition/marble-adventure). action=status: is the hub splatcraft started still running. action=launch: start it in Godot unless it already runs. project: the marble-adventure folder (or SPLATCRAFT_HUB_PROJECT). Only MARBLE_ACCESS_MODE, SPARK_BASE_URL and WORLDLABS_API_URL are passed from the project's ../.env.",
             "inputSchema": {
@@ -398,6 +407,7 @@ fn op_for(tool: &str) -> Option<&'static str> {
         "splat_export" => Some("export"),
         "splat_serve" => Some("serve"),
         "splat_hub" => Some("hub"),
+        "splat_board" => Some("board"),
         "splat_paintings" => Some("paintings"),
         "splat_plex" => Some("plex"),
         _ => None,
@@ -515,6 +525,7 @@ mod tests {
                 "splat_export",
                 "splat_paintings",
                 "splat_plex",
+                "splat_board",
                 "splat_hub",
                 "splat_serve"
             ]

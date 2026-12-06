@@ -207,6 +207,15 @@ enum Cmd {
         #[arg(long, default_value = "{}")]
         args: String,
     },
+    /// The splat work board: get, move (card, column) or refresh (World Labs status).
+    Board {
+        #[arg(default_value = "get")]
+        action: String,
+        #[arg(long)]
+        card: Option<String>,
+        #[arg(long)]
+        column: Option<String>,
+    },
     /// Marble Adventure Godot hub: status or launch (ensure-before-open).
     Hub {
         #[arg(default_value = "status")]
@@ -573,6 +582,14 @@ fn main() {
                 1
             }
         },
+        Cmd::Board {
+            action,
+            card,
+            column,
+        } => run(
+            "board",
+            json!({"action": action, "card": card, "column": column}),
+        ),
         Cmd::Hub { action, project } => run("hub", json!({"action": action, "project": project})),
         Cmd::ServeRun { port } => match splatcraft_core::serve::run_server(port) {
             Ok(()) => 0,

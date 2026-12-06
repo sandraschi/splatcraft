@@ -19,7 +19,7 @@ eframe = { version = "0.37", features = ["wgpu"] }
 # feature, so a fresh clone builds with no sibling checkout.
 # Native folder picker for Settings > DIY Engines (already in the tree via craft-biz-ui).
 rfd = "0.17"
-craft-biz-ui = { git = "https://github.com/sandraschi/craft-biz", rev = "ff7692fa2964aac3d80eb27f0b85b98824d52d14", default-features = false }
+craft-biz-ui = { git = "https://github.com/sandraschi/craft-biz", rev = "ce0bfafdd2709e0008bfb252e1971ff76251b84f", default-features = false }
 
 [dev-dependencies]
 egui_kittest = { version = "0.37", features = ["snapshot", "wgpu"] }

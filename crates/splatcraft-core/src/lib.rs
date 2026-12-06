@@ -7,6 +7,7 @@
 #![deny(clippy::unimplemented)]
 #![deny(clippy::todo)]
 
+pub mod board;
 pub mod edit;
 pub mod engines;
 pub mod error;
@@ -76,6 +77,7 @@ pub const OPS: &[&str] = &[
     "hub",
     "paintings",
     "plex",
+    "board",
 ];
 
 /// Run `op` with JSON `args`. The only function front ends need.
@@ -104,6 +106,7 @@ pub fn dispatch(op: &str, args: &Value) -> Result<Value> {
         "hub" => hub::hub(args),
         "paintings" => media::paintings(args),
         "plex" => media::plex(args),
+        "board" => board::board(args),
         other => Err(Error::Invalid(format!(
             "unknown op '{other}' (known: {})",
             OPS.join(", ")
