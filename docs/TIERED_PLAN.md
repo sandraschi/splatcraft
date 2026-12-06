@@ -189,7 +189,11 @@ Phase 8a - Exports and hand-offs
       created with CREATE_BREAKAWAY_FROM_JOB when the host allows, MSVC-correct argument
       quoting). job-run failures now land in the job log. Verified on Goliath with a job folder
       containing a space: `train start` returned in under a second, the supervisor ran its
-      stages and recorded the result. No real training run: no engine is installed on Goliath.
+      stages and recorded the result; then the real Brush (`D:\Dev\tools\splatcraft`) on an empty
+      dataset, which failed honestly at the output check. No full training run: Goliath has no
+      capture to train on (`scans\plant` holds a finished splat only).
+- [ ] Brush exits 0 on an empty dataset and writes nothing, so its stage shows `ok`; only the
+      finalize check catches it. Make the Brush stage itself fail when no output appears.
 - [ ] Snapshot golden for Settings > Data with the server card (render on Linux).
 - [x] Export to Blender (2026-12-04): `export target=blender` (core, CLI `export`, MCP
       `splat_export`, Library row button). Background Blender imports the .glb collider and
