@@ -93,7 +93,6 @@ impl HelpBrowser {
             .default_size([820.0, 560.0])
             .resizable(true)
             .show(ctx, |ui| {
-                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
                 egui::Panel::left("help_topics")
                     .resizable(false)
                     .default_size(210.0)
@@ -105,6 +104,7 @@ impl HelpBrowser {
                         }
                     });
                 egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
                     .id_salt(("help_body", self.topic))
                     .show(ui, |ui| {
                         let md = TOPICS.get(self.topic).map_or("", |t| t.2);
