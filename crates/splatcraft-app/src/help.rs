@@ -167,7 +167,8 @@ mod tests {
                 skin.apply_to_ctx(&ctx);
                 help.show(&ctx);
             });
-        harness.run();
+        // Markdown tables lay out over several frames.
+        harness.run_steps(40);
         harness.snapshot("help_exports_light");
     }
 }
