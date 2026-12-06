@@ -34,6 +34,11 @@ pub enum Kind {
         any_of: Vec<PathBuf>,
         hint: String,
     },
+    /// Fail with `hint` unless a `.ply` exists in `dir` (two levels deep).
+    RequirePly {
+        dir: PathBuf,
+        hint: String,
+    },
     /// Validate the newest `.ply` in `from_dir` and write `output`.
     Finalize {
         from_dir: PathBuf,
@@ -74,6 +79,11 @@ impl Stage {
             Kind::Require { any_of, hint } => json!({
                 "kind": "require",
                 "any_of": any_of.iter().map(|p| s(p)).collect::<Vec<_>>(),
+                "hint": hint
+            }),
+            Kind::RequirePly { dir, hint } => json!({
+                "kind": "require_ply",
+                "dir": s(dir),
                 "hint": hint
             }),
             Kind::Finalize {
@@ -122,6 +132,10 @@ impl Stage {
                     .iter()
                     .filter_map(|a| a.as_str().map(PathBuf::from))
                     .collect(),
+                hint: text(v, "hint")?.to_string(),
+            },
+            "require_ply" => Kind::RequirePly {
+                dir: PathBuf::from(text(v, "dir")?),
                 hint: text(v, "hint")?.to_string(),
             },
             "finalize" => Kind::Finalize {
@@ -506,6 +520,22 @@ fn brush_stage(
             },
             timeout_secs: TIMEOUT_BRUSH,
         },
+        // Brush is a GUI-subsystem program: it reports load errors only in its own
+        // window and exits 0 even when it trained nothing (seen with brush_app on
+        // an empty dataset). Check its output here so the brush step itself fails.
+        Stage {
+            name: "check_brush_output".into(),
+            kind: Kind::RequirePly {
+                dir: out.to_path_buf(),
+                hint: format!(
+                    "Brush exited without writing a .ply under {}. Brush shows load errors only \
+                     in its own window: run it by hand on the dataset to see why (often a dataset \
+                     without images/ plus sparse/0, or too few registered images)",
+                    s(out)
+                ),
+            },
+            timeout_secs: TIMEOUT_LOCAL,
+        },
         Stage {
             name: "finalize".into(),
             kind: Kind::Finalize {
@@ -540,7 +570,29 @@ pub fn plan(p: &Params, tools: &Tools, probe: &dyn Probe) -> Result<Plan> {
     )];
     let mut stages = Vec::new();
     let dataset: PathBuf = match &p.source {
-        Source::Dataset(d) => d.clone(),
+        Source::Dataset(d) => {
+            stages.push(Stage {
+                name: "check_dataset".into(),
+                kind: Kind::Require {
+                    any_of: vec![
+                        d.join("sparse").join("0").join("cameras.bin"),
+                        d.join("sparse").join("0").join("cameras.txt"),
+                        d.join("sparse").join("cameras.bin"),
+                        d.join("sparse").join("cameras.txt"),
+                        d.join("transforms.json"),
+                        d.join("transforms_train.json"),
+                    ],
+                    hint: format!(
+                        "{} is not a dataset Brush can load: expected a COLMAP model \
+                         (sparse/0/cameras.bin or .txt, with images/) or a Nerfstudio \
+                         transforms.json",
+                        s(d)
+                    ),
+                },
+                timeout_secs: TIMEOUT_LOCAL,
+            });
+            d.clone()
+        }
         Source::Images(dir) => {
             let colmap = need(
                 &tools.colmap,
@@ -761,6 +813,7 @@ mod tests {
                 "colmap",
                 "check_sparse",
                 "brush",
+                "check_brush_output",
                 "finalize"
             ]
         );
@@ -813,7 +866,14 @@ mod tests {
         )
         .unwrap();
         let names: Vec<&str> = pl.stages.iter().map(|s| s.name.as_str()).collect();
-        assert_eq!(names, ["brush", "finalize"]);
+        assert_eq!(
+            names,
+            ["check_dataset", "brush", "check_brush_output", "finalize"]
+        );
+        // Stages survive the job.json round trip.
+        for st in &pl.stages {
+            assert_eq!(Stage::from_json(&st.to_json()).unwrap(), *st);
+        }
     }
 
     #[test]

@@ -278,6 +278,13 @@ fn run_stage(sup: &mut Sup, st: &Stage) -> std::result::Result<Option<Value>, En
                 Err(End::Failed(hint.clone()))
             }
         }
+        Kind::RequirePly { dir, hint } => {
+            if newest_ply(dir).is_some() {
+                Ok(None)
+            } else {
+                Err(End::Failed(hint.clone()))
+            }
+        }
         Kind::Finalize {
             from_dir,
             output,
@@ -453,6 +460,35 @@ mod tests {
         assert!(j["error"].as_str().unwrap().contains("exited with code"));
         assert_eq!(j["stages"][0]["status"], "failed");
         assert_eq!(j["stages"][1]["status"], "pending");
+    }
+
+    #[test]
+    fn engine_that_exits_0_without_output_fails_its_check() {
+        let d = tempfile::tempdir().unwrap();
+        let out = d.path().join("work").join("out");
+        let stages = vec![
+            exec(&["--list"], 60),
+            Stage {
+                name: "check_brush_output".into(),
+                kind: Kind::RequirePly {
+                    dir: out.clone(),
+                    hint: "Brush exited without writing a .ply".into(),
+                },
+                timeout_secs: 5,
+            },
+        ];
+        let dir = new_job(d.path(), &stages, &d.path().join("o.ply"));
+        run(&dir).unwrap();
+        let j = state(&dir);
+        assert_eq!(j["stages"][0]["status"], "ok");
+        assert_eq!(j["stages"][1]["status"], "failed");
+        assert!(j["error"].as_str().unwrap().contains("without writing"));
+        // With a .ply present the same check passes.
+        std::fs::create_dir_all(out.join("sub")).unwrap();
+        std::fs::write(out.join("sub").join("x.ply"), b"ply").unwrap();
+        let dir = new_job(d.path(), &stages, &d.path().join("o2.ply"));
+        run(&dir).unwrap();
+        assert_eq!(state(&dir)["stages"][1]["status"], "ok");
     }
 
     #[test]

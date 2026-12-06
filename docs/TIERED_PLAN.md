@@ -192,8 +192,10 @@ Phase 8a - Exports and hand-offs
       stages and recorded the result; then the real Brush (`D:\Dev\tools\splatcraft`) on an empty
       dataset, which failed honestly at the output check. No full training run: Goliath has no
       capture to train on (`scans\plant` holds a finished splat only).
-- [ ] Brush exits 0 on an empty dataset and writes nothing, so its stage shows `ok`; only the
-      finalize check catches it. Make the Brush stage itself fail when no output appears.
+- [x] Brush exits 0 on an empty dataset and writes nothing (it reports load errors only in its
+      own window). Fixed 2026-12-06: `check_dataset` before Brush (COLMAP model or Nerfstudio
+      transforms.json) and `check_brush_output` right after it (new `require_ply` stage kind).
+      Re-run with the real Brush: the job now stops at `check_dataset` with the reason.
 - [x] Snapshot golden for Settings > Data with the server card (2026-12-06, Linux render).
 - [x] Export to Blender (2026-12-04): `export target=blender` (core, CLI `export`, MCP
       `splat_export`, Library row button). Background Blender imports the .glb collider and
