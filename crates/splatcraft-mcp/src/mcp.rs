@@ -349,6 +349,11 @@ pub fn tools_list() -> Value {
             }}
         }));
         tools.push(json!({
+            "name": "splat_diagnostics",
+            "description": "One health report: version, OS, data folder, engines found and missing, which secrets are set (never their values), asset server, recent serve and job log lines. online=true also checks the World Labs account (free) and probes local LLM runtimes (Ollama 11434, LM Studio 1234) for installed models.",
+            "inputSchema": {"type": "object", "properties": {"online": {"type": "boolean", "default": false}}}
+        }));
+        tools.push(json!({
             "name": "splat_board",
             "description": "Splat work board built from local state: DIY train jobs, World Labs submissions (spend ledger) and the library. Columns capture, queued, working, ready, edited, exported. action=get lists cards; action=move card=<id> column=<capture|ready|edited|exported> moves a finished card (queued and working follow the real state); action=refresh asks World Labs for pending operations (free status calls).",
             "inputSchema": {"type": "object", "properties": {
@@ -408,6 +413,7 @@ fn op_for(tool: &str) -> Option<&'static str> {
         "splat_serve" => Some("serve"),
         "splat_hub" => Some("hub"),
         "splat_board" => Some("board"),
+        "splat_diagnostics" => Some("diagnostics"),
         "splat_paintings" => Some("paintings"),
         "splat_plex" => Some("plex"),
         _ => None,
@@ -525,6 +531,7 @@ mod tests {
                 "splat_export",
                 "splat_paintings",
                 "splat_plex",
+                "splat_diagnostics",
                 "splat_board",
                 "splat_hub",
                 "splat_serve"

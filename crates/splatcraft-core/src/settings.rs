@@ -20,6 +20,9 @@ pub struct Settings {
     pub marble_cap: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tools_dir: Option<String>,
+    /// The first-run wizard was finished (`None`/false: show it at start).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub onboarding_done: Option<bool>,
 }
 
 pub fn settings_path() -> Result<PathBuf> {
@@ -144,6 +147,15 @@ pub fn settings_op(args: &Value) -> Result<Value> {
                     };
                 }
             }
+            if let Some(v) = args.get("onboarding_done") {
+                s.onboarding_done = if v.is_null() {
+                    None
+                } else {
+                    Some(v.as_bool().ok_or_else(|| {
+                        Error::Invalid("onboarding_done must be true, false or null".into())
+                    })?)
+                };
+            }
             let path = save(&s)?;
             let (cap, cap_source) = effective_marble_cap();
             let (tools, tools_source) = effective_tools_dir();
@@ -205,6 +217,11 @@ mod tests {
         let c = settings_op(&json!({"action": "set", "marble_cap": null})).unwrap();
         assert_eq!(c["effective"]["marble_cap_source"], "default");
         assert!(settings_op(&json!({"action": "set", "marble_cap": -5})).is_err());
+        let o = settings_op(&json!({"action": "set", "onboarding_done": true})).unwrap();
+        assert_eq!(o["stored"]["onboarding_done"], true);
+        assert!(settings_op(&json!({"action": "set", "onboarding_done": "yes"})).is_err());
+        let o = settings_op(&json!({"action": "set", "onboarding_done": null})).unwrap();
+        assert!(o["stored"].get("onboarding_done").is_none());
         assert!(settings_op(&json!({"action": "set", "marble_cap": 2_000_000})).is_err());
         assert!(settings_op(&json!({"action": "bogus"})).is_err());
     }

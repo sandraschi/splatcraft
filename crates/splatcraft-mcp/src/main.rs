@@ -207,6 +207,12 @@ enum Cmd {
         #[arg(long, default_value = "{}")]
         args: String,
     },
+    /// One report: version, data folder, engines, keys set (never values), asset server,
+    /// recent logs. --online also checks World Labs and local LLM runtimes.
+    Diagnostics {
+        #[arg(long)]
+        online: bool,
+    },
     /// The splat work board: get, move (card, column) or refresh (World Labs status).
     Board {
         #[arg(default_value = "get")]
@@ -582,6 +588,7 @@ fn main() {
                 1
             }
         },
+        Cmd::Diagnostics { online } => run("diagnostics", json!({"online": online})),
         Cmd::Board {
             action,
             card,

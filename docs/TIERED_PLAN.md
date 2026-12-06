@@ -297,12 +297,13 @@ Phase 9c - Chat dock
 ### Tier 10 - First-run onboarding, kanban, extensive help (est. 1 to 2 days)
 
 Phase 10a - First-run onboarding
-- [ ] Welcome screen and wizard on first launch (re-runnable from Help): GPU check; DIY
-      engines detection with download links and tools-folder picker; optional World Labs key
-      with live credit check; LLM provider choice (local or cloud); open the sample
-      houseplant splat. Skipping is allowed; it returns until finished.
-- [ ] `docs/ONBOARDING.md` per mcd `ONBOARDING_STANDARD.md` (World Labs account and API
-      credits, DIY engines, optional LLM).
+- [x] Welcome wizard (2026-12-07): opens at start until finished (`onboarding_done` setting),
+      Help > Welcome Wizard re-runs it, Skip hides it for the session. Steps: GPU (real wgpu
+      adapter), DIY engines (found/missing, opens Settings), World Labs (key set, live credits),
+      local LLM runtimes (Ollama / LM Studio with model counts; chat itself waits for Tier 9),
+      first splat. Open: the sample is a labelled synthetic splat; shipping the real houseplant
+      capture as a release asset needs the owner's yes (no binaries in the repo).
+- [x] `docs/ONBOARDING.md` in the standard's section order.
 
 Phase 10b - Kanban
 - [x] Work board (2026-12-06): core `board` op (CLI `board`, MCP `splat_board`) builds cards from
@@ -315,11 +316,13 @@ Phase 10b - Kanban
       Export panels for now).
 
 Phase 10c - Extensive help
-- [ ] In-app help browser (`craft-biz-ui` help) with topics: getting started, the two ways to
-      make splats, DIY pipeline, World Labs credits and costs, editing ops, formats, exports
-      and VR hand-offs, LLM and chat, troubleshooting, keyboard shortcuts.
-- [ ] F1 opens the topic for the focused panel; HELP.md kept in sync with the topics.
-- [ ] Diagnostics page (engine status, World Labs reachability, LLM reachability, log view).
+- [x] Help browser (2026-12-07): eleven topics in `docs/help/`, rendered with egui_commonmark
+      0.26 (craft-biz-ui's help has fixed sections, not topics). Snapshot golden checked by eye.
+- [x] F1 opens the topic for the open Settings tab or the Work Board; HELP.md indexes the topics
+      and a test keeps titles, links and ASCII in step.
+- [x] Diagnostics (`diagnostics` op, CLI, MCP, Help > Diagnostics): version, data folder,
+      engines, keys set (never values), asset server, log tails; online adds World Labs and
+      Ollama / LM Studio. Live: 37 Ollama and 12 LM Studio models found, no key values in output.
 
 ### Tier 11 - Installer, Storytold beta, evidence (est. 1 day)
 

@@ -41,6 +41,7 @@ use crate::help::HelpBrowser;
 use crate::panels::board::{BoardAction, BoardState};
 use crate::panels::library::{self, LibraryState};
 use crate::panels::new_splat::{self, NewSplatChoice};
+use crate::panels::onboarding::{self as onboard, Diagnostics, Wizard, WizardAction};
 use crate::panels::worlds::{self, WorldsPanelState, WorldsUiEvent};
 use crate::settings::{SettingsEvent, SettingsState, Tab as SettingsTab};
 
@@ -58,6 +59,9 @@ pub struct SplatApp {
     settings: SettingsState,
     board: BoardState,
     help: HelpBrowser,
+    wizard: Wizard,
+    diagnostics: Diagnostics,
+    gpu_info: Option<String>,
     active_dialog: Option<ActiveDialog>,
     palette_query: String,
     // Dock visibility (View / Window menus).
@@ -143,6 +147,9 @@ impl Default for SplatApp {
             settings: SettingsState::default(),
             board: BoardState::default(),
             help: HelpBrowser::default(),
+            wizard: Wizard::default(),
+            diagnostics: Diagnostics::default(),
+            gpu_info: None,
             active_dialog: None,
             palette_query: String::new(),
             show_toolbox: true,
@@ -208,6 +215,9 @@ impl SplatApp {
             ..Self::default()
         };
         app.skin.apply_to_ctx(&cc.egui_ctx);
+        if onboard::wizard_due() {
+            app.wizard.start();
+        }
         if let Some(path) = open.filter(|p| !p.is_empty()) {
             app.path = path;
             app.pending_open = true;
@@ -977,6 +987,14 @@ impl SplatApp {
                         self.help.open_at(topic);
                         ui.close();
                     }
+                    if ui.button("Welcome Wizard...").clicked() {
+                        self.wizard.start();
+                        ui.close();
+                    }
+                    if ui.button("Diagnostics...").clicked() {
+                        self.diagnostics.open_now();
+                        ui.close();
+                    }
                     if ui.button("Keyboard Shortcuts...").clicked() {
                         self.active_dialog = Some(ActiveDialog::KeyboardShortcuts);
                         ui.close();
@@ -1646,6 +1664,21 @@ impl eframe::App for SplatApp {
         self.skin.apply_to_ctx(ui.ctx());
         craft_biz_ui::theme::set_tokens(ui.ctx(), self.skin.palette().tokens());
         self.help.show(ui.ctx());
+        self.diagnostics.show(ui.ctx());
+        if self.gpu_info.is_none() {
+            if let Some(rs) = frame.wgpu_render_state() {
+                let i = rs.adapter.get_info();
+                self.gpu_info = Some(format!("{} ({:?})", i.name, i.backend));
+            }
+        }
+        match self.wizard.show(ui.ctx(), self.gpu_info.as_deref()) {
+            Some(WizardAction::OpenSettings(tab)) => self.open_settings(tab),
+            Some(WizardAction::OpenSplat(p)) => {
+                self.path = p;
+                self.pending_open = true;
+            }
+            None => {}
+        }
         if let Some(BoardAction::OpenSplat(p)) = self.board.show(ui.ctx()) {
             self.path = p;
             self.pending_open = true;
