@@ -194,7 +194,7 @@ Phase 8a - Exports and hand-offs
       capture to train on (`scans\plant` holds a finished splat only).
 - [ ] Brush exits 0 on an empty dataset and writes nothing, so its stage shows `ok`; only the
       finalize check catches it. Make the Brush stage itself fail when no output appears.
-- [ ] Snapshot golden for Settings > Data with the server card (render on Linux).
+- [x] Snapshot golden for Settings > Data with the server card (2026-12-06, Linux render).
 - [x] Export to Blender (2026-12-04): `export target=blender` (core, CLI `export`, MCP
       `splat_export`, Library row button). Background Blender imports the .glb collider and
       the splat as PLY points and saves a .blend; no add-on or running Blender needed.
