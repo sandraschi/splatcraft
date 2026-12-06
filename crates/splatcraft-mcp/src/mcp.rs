@@ -108,8 +108,8 @@ pub fn tools_list() -> Value {
         },
         {
             "name": "splat_engine_status",
-            "description": "Report which external engines (brush, ns-train, colmap, ffmpeg, splat-transform, bunx) are present on PATH. Honest up/down, no execution.",
-            "inputSchema": {"type": "object", "properties": {}}
+            "description": "Report which external engines (brush, ns-train, colmap, glomap, ffmpeg, splat-transform, bunx, sharp, trellis2, blender) are present: override variable, PATH, then the tools folder. Honest up/down; by default nothing is executed. versions=true also runs each found tool once with a fixed version flag (brush --version, colmap help, blender --version, ffmpeg -version, bunx --version); other engines report that no version flag is checked.",
+            "inputSchema": {"type": "object", "properties": {"versions": {"type": "boolean", "default": false}}}
         },
         {
             "name": "splat_synth",

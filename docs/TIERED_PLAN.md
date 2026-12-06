@@ -129,9 +129,11 @@ Phase 7 carry-over from Tier 6
 - [x] Settings file read by core (`settings` op, `<data>/settings.json`): editable `marble_cap` and `tools_dir` (env vars still override).
 - [x] Settings window edits both (World Labs > Spend cap; DIY Engines > Tools folder with a
       native folder picker); Data tab shows `settings.json` and its stored values (2026-12-04).
-- [ ] Engine version numbers in the DIY Engines tab. Not done: the probe deliberately never
-      executes tools, and `brush_app.exe` is a GUI binary, so reading versions needs a
-      per-tool safe flag list first (Brush flags are already read from `--help` by `Probe`).
+- [x] Engine version numbers (2026-12-06), opt-in: `engine_status versions=true` (CLI
+      `engines --versions`, MCP `versions`, DIY Engines > Check versions) runs one hand-checked
+      flag per tool in parallel: brush `--version`, colmap `help`, blender `--version`,
+      ffmpeg `-version`, bunx `--version`. Others say no flag is checked. The default scan still
+      runs nothing. On Goliath: brush-cli 0.3.0, COLMAP 4.2.1, Blender 4.4.0, ffmpeg 8.1.1.
 
 Phase 7a - Account checks (CLI, MCP and app)
 - [x] `splatcraft-cli worlds --args '{"action":"account"}'` and MCP `splat_worlds action=account`: one report with key source, key set, live `GET /credits`, local ledger spent vs cap, API reachable, models and per-world cost.

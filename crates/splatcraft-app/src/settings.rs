@@ -275,9 +275,15 @@ impl SettingsState {
     }
 
     fn start_engine_scan(&mut self) {
+        self.start_engine_scan_with(false);
+    }
+
+    /// `versions`: also run each found tool's fixed version flag (a few seconds).
+    fn start_engine_scan_with(&mut self, versions: bool) {
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
-            let v = dispatch("engine_status", &json!({})).unwrap_or_else(|e| error_json(&e));
+            let v = dispatch("engine_status", &json!({"versions": versions}))
+                .unwrap_or_else(|e| error_json(&e));
             let _ = tx.send(v);
         });
         self.engines_job = Some(rx);
@@ -662,6 +668,16 @@ impl SettingsState {
             {
                 self.start_engine_scan();
             }
+            if ui
+                .add_enabled(
+                    self.engines_job.is_none(),
+                    egui::Button::new("Check versions"),
+                )
+                .on_hover_text("Runs each found tool once with a fixed version flag")
+                .clicked()
+            {
+                self.start_engine_scan_with(true);
+            }
             if self.engines_job.is_some() {
                 ui.spinner();
                 ui.label("Scanning...");
@@ -676,12 +692,13 @@ impl SettingsState {
                 ));
                 egui::Grid::new("engines_grid")
                     .striped(true)
-                    .num_columns(3)
+                    .num_columns(4)
                     .show(ui, |ui| {
                         for r in rows {
                             ui.label(r["engine"].as_str().unwrap_or("?"));
                             let up = r["status"] == "up";
                             ui.label(if up { "found" } else { "missing" });
+                            ui.label(version_text(r));
                             let detail = if up {
                                 r["path"].as_str().unwrap_or("").to_string()
                             } else {
@@ -700,6 +717,23 @@ impl SettingsState {
         ui.hyperlink_to("ffmpeg", "https://ffmpeg.org/download.html");
         ui.hyperlink_to("COLMAP", "https://github.com/colmap/colmap/releases");
         ui.hyperlink_to("Brush", "https://github.com/ArthurBrussee/brush/releases");
+    }
+}
+
+/// Version cell of the engines grid: the version, why there is none, or blank
+/// when versions were not checked.
+pub(crate) fn version_text(r: &Value) -> String {
+    if let Some(v) = r["version"].as_str() {
+        v.chars().take(48).collect()
+    } else if let Some(e) = r["version_error"].as_str() {
+        format!("version check failed: {e}")
+            .chars()
+            .take(60)
+            .collect()
+    } else if r.get("version_note").is_some() {
+        "no version flag".to_string()
+    } else {
+        String::new()
     }
 }
 
@@ -973,6 +1007,20 @@ mod tests {
             Tab::Appearance,
             "settings_appearance_light",
         );
+    }
+
+    #[test]
+    fn version_cell_says_what_it_knows() {
+        assert_eq!(
+            version_text(&json!({"version": "Blender 4.4.0"})),
+            "Blender 4.4.0"
+        );
+        assert_eq!(
+            version_text(&json!({"version_note": "no checked version flag"})),
+            "no version flag"
+        );
+        assert!(version_text(&json!({"version_error": "timed out"})).contains("timed out"));
+        assert_eq!(version_text(&json!({"engine": "x"})), "");
     }
 
     #[test]

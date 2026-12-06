@@ -26,8 +26,12 @@ enum Cmd {
     Mcp,
     /// Version, ops and supported formats.
     Status,
-    /// Probe external engines (brush, ns-train, colmap, ffmpeg, splat-transform).
-    Engines,
+    /// Probe external engines. Nothing runs unless --versions is given.
+    Engines {
+        /// Also run each found tool once with a fixed version flag.
+        #[arg(long)]
+        versions: bool,
+    },
     /// Summarise a .ply or .spz file.
     Inspect {
         #[arg(long)]
@@ -324,7 +328,7 @@ fn main() {
             0
         }
         Cmd::Status => run("status", json!({})),
-        Cmd::Engines => run("engine_status", json!({})),
+        Cmd::Engines { versions } => run("engine_status", json!({"versions": versions})),
         Cmd::Inspect { path } => run("inspect", json!({"path": path})),
         Cmd::Convert {
             input,

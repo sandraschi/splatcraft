@@ -74,7 +74,7 @@ pub const OPS: &[&str] = &[
 pub fn dispatch(op: &str, args: &Value) -> Result<Value> {
     match op {
         "status" => Ok(ops::status()),
-        "engine_status" => Ok(engines::engine_status()),
+        "engine_status" => Ok(engines::engine_status_op(args)),
         "inspect" => ops::inspect(args),
         "convert" => ops::convert(args),
         "synth" => ops::synth(args),
