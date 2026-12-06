@@ -6,7 +6,6 @@
 //! (`splatcraft-cli job-run`) that outlives this call.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 use serde_json::{json, Value};
 use splat_train::locate::locate;
@@ -220,46 +219,11 @@ pub(crate) fn supervisor_exe() -> Result<PathBuf> {
     ))
 }
 
-#[cfg(windows)]
-fn detach(cmd: &mut Command, breakaway: bool) {
-    use std::os::windows::process::CommandExt;
-    // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
-    let mut flags = 0x0000_0008 | 0x0000_0200 | 0x0800_0000;
-    if breakaway {
-        flags |= 0x0100_0000; // CREATE_BREAKAWAY_FROM_JOB
-    }
-    cmd.creation_flags(flags);
-}
-
-#[cfg(not(windows))]
-fn detach(_cmd: &mut Command, _breakaway: bool) {}
-
 pub(crate) fn spawn_supervisor(exe: &Path, dir: &Path) -> Result<()> {
-    let log = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(job::log_path(dir))?;
-    let build = |breakaway: bool| -> Result<Command> {
-        let mut cmd = Command::new(exe);
-        cmd.arg("job-run")
-            .arg("--dir")
-            .arg(dir)
-            .stdin(Stdio::null())
-            .stdout(Stdio::from(log.try_clone()?))
-            .stderr(Stdio::from(log.try_clone()?));
-        detach(&mut cmd, breakaway);
-        Ok(cmd)
-    };
-    // Prefer leaving the caller's job object so the run survives the host;
-    // some hosts forbid that, so fall back to a plain detached spawn.
-    let first = build(true)?.spawn();
-    match first {
-        Ok(_) => Ok(()),
-        Err(_) => build(false)?
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| Error::Io(format!("cannot start supervisor {}: {e}", exe.display()))),
-    }
+    let dir_s = dir.to_str().ok_or_else(|| {
+        Error::Invalid(format!("job folder is not valid UTF-8: {}", dir.display()))
+    })?;
+    crate::launch::detached(exe, &["job-run", "--dir", dir_s])
 }
 
 fn job_arg(args: &Value, data: &Path) -> Result<PathBuf> {
@@ -349,7 +313,18 @@ pub fn run_supervisor(dir: &str) -> Result<()> {
     if !in_jobs || !p.join("job.json").is_file() {
         return Err(Error::Invalid("not a splatcraft job directory".into()));
     }
-    Ok(supervisor::run(&p)?)
+    // job-run has no console (see launch.rs): a failure goes into the job log.
+    supervisor::run(&p).map_err(|e| {
+        let e = Error::from(e);
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .append(true)
+            .open(job::log_path(&p))
+        {
+            use std::io::Write;
+            let _ = writeln!(f, "[splatcraft] job-run failed: {e}");
+        }
+        e
+    })
 }
 
 #[cfg(test)]

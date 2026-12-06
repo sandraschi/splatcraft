@@ -15,7 +15,6 @@
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
@@ -111,7 +110,8 @@ fn start(data: &Path, port: u16) -> Result<Value> {
     let _ = std::fs::remove_file(data.join(STOP_FILE));
     let _ = std::fs::remove_file(data.join(STATE_FILE));
     let exe = supervisor_exe()?;
-    launch(&exe, port)?;
+    let port_s = port.to_string();
+    crate::launch::detached(&exe, &["serve-run", "--port", &port_s])?;
     let deadline = Instant::now() + Duration::from_secs(5);
     while Instant::now() < deadline {
         if probe(port) {
@@ -125,66 +125,6 @@ fn start(data: &Path, port: u16) -> Result<Value> {
         "the asset server did not answer on 127.0.0.1:{port} within 5 s (port taken?); see {}",
         data.join(LOG_FILE).display()
     )))
-}
-
-/// Starts `exe serve-run --port P` so that it outlives the caller and holds
-/// none of the caller's handles.
-///
-/// On Windows a plain `Command::spawn` passes every inheritable handle of the
-/// caller to the child, including the stdout pipe of whoever ran us (an MCP
-/// client, a script capturing output). The long-lived server would then keep
-/// that pipe open and the reader would never see end-of-file. Stable Rust has
-/// no safe switch for this (`inherit_handles` is unstable), so the server is
-/// started through `Start-Process`, which uses ShellExecute and does not pass
-/// handles on. The short-lived PowerShell holds the pipe only until it exits.
-#[cfg(windows)]
-fn launch(exe: &Path, port: u16) -> Result<()> {
-    let mut cmd = Command::new("powershell.exe");
-    cmd.args([
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        "Start-Process -FilePath $env:SPLATCRAFT_SERVE_EXE \
-         -ArgumentList @('serve-run','--port',$env:SPLATCRAFT_SERVE_PORT) \
-         -WindowStyle Hidden -PassThru | Out-Null",
-    ])
-    .env("SPLATCRAFT_SERVE_EXE", exe)
-    .env("SPLATCRAFT_SERVE_PORT", port.to_string())
-    .stdin(Stdio::null())
-    .stdout(Stdio::null())
-    .stderr(Stdio::piped());
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
-    let out = cmd.output().map_err(|e| {
-        Error::Io(format!(
-            "cannot run powershell to start the asset server: {e}"
-        ))
-    })?;
-    if !out.status.success() {
-        return Err(Error::Io(format!(
-            "Start-Process failed for the asset server: {}",
-            String::from_utf8_lossy(&out.stderr).trim()
-        )));
-    }
-    Ok(())
-}
-
-#[cfg(not(windows))]
-fn launch(exe: &Path, port: u16) -> Result<()> {
-    // Unix: the child gets only the descriptors we hand it (std sets
-    // close-on-exec on everything else).
-    Command::new(exe)
-        .arg("serve-run")
-        .arg("--port")
-        .arg(port.to_string())
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| Error::Io(format!("cannot start the asset server: {e}")))?;
-    Ok(())
 }
 
 /// Drops the Windows `\\?\` prefix that `canonicalize` adds, for display.

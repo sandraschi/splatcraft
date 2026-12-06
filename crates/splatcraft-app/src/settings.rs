@@ -904,6 +904,8 @@ mod tests {
                 ledger_path: Some("data/marble-ledger.jsonl".to_string()),
             }),
             tools_input: "D:\\Dev\\tools\\splatcraft".to_string(),
+            // Pinned so the render never depends on a real asset server.
+            server: Some(json!({"running": true, "port": 11093})),
             ..SettingsState::default()
         };
         let mut harness = egui_kittest::Harness::builder()
@@ -984,6 +986,16 @@ mod tests {
         assert_eq!(s.server_port(), Some(11093));
         s.server = Some(json!({"running": false, "port": 11093}));
         assert_eq!(s.server_port(), None);
+    }
+
+    #[test]
+    #[cfg_attr(windows, ignore = "needs a wgpu device; the goldens are Linux renders")]
+    fn snapshot_settings_data_light() {
+        snap(
+            skins::SkinId::DaylightStudio,
+            Tab::Data,
+            "settings_data_light",
+        );
     }
 
     #[test]

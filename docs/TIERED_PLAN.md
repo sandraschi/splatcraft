@@ -184,8 +184,12 @@ Phase 8a - Exports and hand-offs
       way: a plain detached spawn inherits the caller's stdout pipe, so whoever captured the
       output (an MCP client, a script) never saw end-of-file; the server is now launched via
       `Start-Process`. Replaces worldlabs-mcp's `/handoff` route for local apps.
-- [ ] Same pipe-inheritance flaw in `train start`'s `job-run` supervisor (pre-existing):
-      move it onto the `serve` launcher.
+- [x] Same pipe-inheritance flaw in `train start`'s `job-run` supervisor (pre-existing),
+      fixed 2026-12-06: both helpers now start through `launch.rs` (Start-Process, PowerShell
+      created with CREATE_BREAKAWAY_FROM_JOB when the host allows, MSVC-correct argument
+      quoting). job-run failures now land in the job log. Verified on Goliath with a job folder
+      containing a space: `train start` returned in under a second, the supervisor ran its
+      stages and recorded the result. No real training run: no engine is installed on Goliath.
 - [ ] Snapshot golden for Settings > Data with the server card (render on Linux).
 - [x] Export to Blender (2026-12-04): `export target=blender` (core, CLI `export`, MCP
       `splat_export`, Library row button). Background Blender imports the .glb collider and

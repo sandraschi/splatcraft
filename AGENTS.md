@@ -47,8 +47,9 @@ Check alignment with an off-centre splat: a centred one hides a flipped axis.
   It must stay bound to 127.0.0.1, GET/HEAD only, read-only, data folder only (other files
   only via `url share=true`, which copies into `<data>/share`), no directory listing, no CORS
   header, off until started. Port 11093 (registered in mcd operations/WEBAPP_PORTS.md).
-  On Windows it is launched through `Start-Process` so it does not inherit the caller's
-  pipe handles; do not switch back to a plain `Command::spawn`.
+- Long-lived helpers (`job-run`, `serve-run`) start only through `launch::detached`. On
+  Windows that uses `Start-Process` so they do not inherit the caller's pipe handles (an
+  MCP client would otherwise never see end-of-file). Do not switch back to `Command::spawn`.
 - No em dashes in docs, code or commit messages.
 - Realistic AI-assisted timelines. A plan row is about an hour of agent work.
 
