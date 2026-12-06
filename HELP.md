@@ -2,6 +2,22 @@
 
 Pure-Rust Gaussian splat toolkit (`PLY`, `SPZ v2/v3`), edit pipeline, headless & live `wgpu` 3DGS renderer, World Labs Marble client with hard spend cap, detached video-to-splat training supervisor (`ffmpeg` -> `COLMAP` -> `Brush`), and TRELLIS.2 sidecar planner.
 
+## Help topics
+
+The same topics open inside the app with F1 or Help > Help Topics.
+
+- [Getting started](docs/help/getting-started.md)
+- [Two ways to make splats](docs/help/two-ways.md)
+- [DIY pipeline](docs/help/diy-pipeline.md)
+- [World Labs credits and costs](docs/help/worldlabs.md)
+- [Editing](docs/help/editing.md)
+- [Formats](docs/help/formats.md)
+- [Exports and VR hand-offs](docs/help/exports.md)
+- [Work Board](docs/help/board.md)
+- [LLM and chat](docs/help/llm.md)
+- [Troubleshooting](docs/help/troubleshooting.md)
+- [Keyboard shortcuts](docs/help/shortcuts.md)
+
 ## 1. Get Started
 
 1. **Check External Tools**: Run `splatcraft-cli engines` (or `cargo run -p splatcraft-mcp -- engines`) to check presence of `brush`, `colmap`, `ffmpeg`, `ns-train`, `splat-transform`, and `bunx` (set `SPLATCRAFT_TOOLS` if tools live outside `PATH`, e.g. `D:\Dev\tools\splatcraft`).
@@ -31,6 +47,6 @@ Pure-Rust Gaussian splat toolkit (`PLY`, `SPZ v2/v3`), edit pipeline, headless &
 
 ## 3. Crate Documentation
 
-- Core & Codecs: [splatcraft-core](crates/splatcraft-core/README.md) · [splat-formats](crates/splat-formats/README.md) · [splat-ops](crates/splat-ops/README.md) · [craft-secrets](crates/craft-secrets/README.md)
-- Rendering, Training & Worlds: [splat-view](crates/splat-view/README.md) · [splat-train](crates/splat-train/README.md) · [splat-worlds](crates/splat-worlds/README.md)
-- CLI, MCP & Desktop: [splatcraft-mcp](crates/splatcraft-mcp/README.md) · [splatcraft-app](crates/splatcraft-app/README.md)
+- Core & Codecs: [splatcraft-core](crates/splatcraft-core/README.md) | [splat-formats](crates/splat-formats/README.md) | [splat-ops](crates/splat-ops/README.md) | [craft-secrets](crates/craft-secrets/README.md)
+- Rendering, Training & Worlds: [splat-view](crates/splat-view/README.md) | [splat-train](crates/splat-train/README.md) | [splat-worlds](crates/splat-worlds/README.md)
+- CLI, MCP & Desktop: [splatcraft-mcp](crates/splatcraft-mcp/README.md) | [splatcraft-app](crates/splatcraft-app/README.md)

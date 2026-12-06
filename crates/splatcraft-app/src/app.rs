@@ -37,6 +37,7 @@ struct UndoEntry {
     result: String,
 }
 
+use crate::help::HelpBrowser;
 use crate::panels::board::{BoardAction, BoardState};
 use crate::panels::library::{self, LibraryState};
 use crate::panels::new_splat::{self, NewSplatChoice};
@@ -56,6 +57,7 @@ pub struct SplatApp {
     skin: SkinState,
     settings: SettingsState,
     board: BoardState,
+    help: HelpBrowser,
     active_dialog: Option<ActiveDialog>,
     palette_query: String,
     // Dock visibility (View / Window menus).
@@ -140,6 +142,7 @@ impl Default for SplatApp {
             },
             settings: SettingsState::default(),
             board: BoardState::default(),
+            help: HelpBrowser::default(),
             active_dialog: None,
             palette_query: String::new(),
             show_toolbox: true,
@@ -969,7 +972,12 @@ impl SplatApp {
                         self.active_dialog = Some(ActiveDialog::CommandPalette);
                         ui.close();
                     }
-                    if ui.button("Keyboard Shortcuts... (F1)").clicked() {
+                    if ui.button("Help Topics... (F1)").clicked() {
+                        let topic = self.help_topic_in_front();
+                        self.help.open_at(topic);
+                        ui.close();
+                    }
+                    if ui.button("Keyboard Shortcuts...").clicked() {
                         self.active_dialog = Some(ActiveDialog::KeyboardShortcuts);
                         ui.close();
                     }
@@ -1606,6 +1614,26 @@ fn pretty(r: splatcraft_core::Result<Value>) -> String {
     serde_json::to_string_pretty(&v).unwrap_or_default()
 }
 
+impl SplatApp {
+    /// Help topic for what is in front: the open Settings tab, the Work Board,
+    /// else Getting started.
+    fn help_topic_in_front(&self) -> &'static str {
+        if self.active_dialog == Some(ActiveDialog::Settings) {
+            return match self.settings.tab {
+                SettingsTab::WorldLabs => "worldlabs",
+                SettingsTab::Engines => "diy-pipeline",
+                SettingsTab::Llm => "llm",
+                SettingsTab::Data => "exports",
+                _ => "getting-started",
+            };
+        }
+        if self.board.open {
+            return "board";
+        }
+        "getting-started"
+    }
+}
+
 impl eframe::App for SplatApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         if self.pending_open && frame.wgpu_render_state().is_some() {
@@ -1617,6 +1645,7 @@ impl eframe::App for SplatApp {
         // and the same palette as suite tokens for craft-biz-ui widgets (kanban).
         self.skin.apply_to_ctx(ui.ctx());
         craft_biz_ui::theme::set_tokens(ui.ctx(), self.skin.palette().tokens());
+        self.help.show(ui.ctx());
         if let Some(BoardAction::OpenSplat(p)) = self.board.show(ui.ctx()) {
             self.path = p;
             self.pending_open = true;
@@ -1645,7 +1674,8 @@ impl eframe::App for SplatApp {
             self.open_settings(SettingsTab::General);
         }
         if ui.ctx().input(|i| i.key_pressed(egui::Key::F1)) {
-            self.active_dialog = Some(ActiveDialog::KeyboardShortcuts);
+            let topic = self.help_topic_in_front();
+            self.help.open_at(topic);
         }
         if ctrl && !shift && ui.ctx().input(|i| i.key_pressed(egui::Key::O)) {
             self.load_scene(frame);

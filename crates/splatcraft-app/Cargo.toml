@@ -18,6 +18,7 @@ eframe = { version = "0.37", features = ["wgpu"] }
 # Shared craft UI kit (skins). Git dependency, pinned, without the gantt
 # feature, so a fresh clone builds with no sibling checkout.
 # Native folder picker for Settings > DIY Engines (already in the tree via craft-biz-ui).
+egui_commonmark = { version = "0.26", default-features = false }
 rfd = "0.17"
 craft-biz-ui = { git = "https://github.com/sandraschi/craft-biz", rev = "ce0bfafdd2709e0008bfb252e1971ff76251b84f", default-features = false }
 

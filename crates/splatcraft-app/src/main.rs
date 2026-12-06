@@ -9,6 +9,7 @@
 #![deny(clippy::todo)]
 
 mod app;
+mod help;
 mod panels;
 mod settings;
 
