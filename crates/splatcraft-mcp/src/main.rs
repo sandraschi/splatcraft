@@ -195,6 +195,18 @@ enum Cmd {
         #[arg(long)]
         share: bool,
     },
+    /// Paintings collection: list, or generate a world from one (dry run unless confirm_spend).
+    /// JSON (inline or @file.json), e.g. '{"action":"list","root":"E:/Paintings"}'
+    Paintings {
+        #[arg(long, default_value = "{}")]
+        args: String,
+    },
+    /// Plex media source: status, libraries, browse, episodes, item, clip, generate.
+    /// JSON (inline or @file.json), e.g. '{"action":"browse","section":"1"}'
+    Plex {
+        #[arg(long, default_value = "{}")]
+        args: String,
+    },
     /// Marble Adventure Godot hub: status or launch (ensure-before-open).
     Hub {
         #[arg(default_value = "status")]
@@ -541,6 +553,26 @@ fn main() {
             "serve",
             json!({"action": action, "port": port, "path": path, "share": share}),
         ),
+        Cmd::Paintings { args } => match read_steps(&args) {
+            Ok(v) => run("paintings", v),
+            Err(e) => {
+                println!(
+                    "{}",
+                    json!({"success": false, "error": format!("--args is not valid JSON ({e}); use @file.json to avoid shell quoting"), "error_type": "invalid"})
+                );
+                1
+            }
+        },
+        Cmd::Plex { args } => match read_steps(&args) {
+            Ok(v) => run("plex", v),
+            Err(e) => {
+                println!(
+                    "{}",
+                    json!({"success": false, "error": format!("--args is not valid JSON ({e}); use @file.json to avoid shell quoting"), "error_type": "invalid"})
+                );
+                1
+            }
+        },
         Cmd::Hub { action, project } => run("hub", json!({"action": action, "project": project})),
         Cmd::ServeRun { port } => match splatcraft_core::serve::run_server(port) {
             Ok(()) => 0,

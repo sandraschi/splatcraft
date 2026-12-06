@@ -248,10 +248,20 @@ Phase 8b - VR / spatial
 - [ ] Place a world TV; broadcast spatial audio and spatial notifications.
 
 Phase 8c - Media sources
-- [ ] Plex: browse libraries, pick a video, upload it and generate a world.
-- [ ] Paintings collection: pick a painting and generate a world.
-- [ ] Narration / TTS events and ADB device listing (low priority).
-- [ ] Read `/scenes`, `/scenes/bake` and `/default-agent` in worldlabs-mcp and plan or drop them.
+- [x] Plex (2026-12-06): `plex` op (CLI `plex`, MCP `splat_plex`): status, libraries, browse,
+      episodes, item, `clip` (ffmpeg cuts a re-encoded 720p clip of at most 60 s into
+      `<data>/plex`; the token goes as an HTTP header, never in output) and `generate` (clip,
+      then `worlds generate kind=video`, dry run unless confirm_spend). worldlabs-mcp truncated the
+      raw file at 95 MB (broken container) and spent without asking. Token: `secret set plex`.
+      Live: Plex on Goliath answers; no token stored yet, so browse/clip are unit-tested only.
+- [x] Paintings (2026-12-06): `paintings` op (list by artist, generate with
+      'Painting: {title} by {artist}.'), delegating to `worlds generate kind=image`. Live on the
+      real collection (92 artists): list and a dry-run generate, nothing spent.
+- [ ] App panels for Plex and Paintings (the ops work from CLI and MCP).
+- [x] Reviewed worldlabs-mcp `/scenes`, `/scenes/bake`, `/default-agent`, `/narration`,
+      `/tts`: all feed its Spark web viewer (placed objects, a default agent GLB, spoken
+      notifications). They depend on the viewport question in 8b. `/adb/devices`: dropped (lists
+      Android devices, nothing in splatcraft uses one).
 
 ### Tier 9 - LLM settings and chat dock (est. 1 to 2 days)
 

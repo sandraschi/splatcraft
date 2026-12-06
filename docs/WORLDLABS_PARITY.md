@@ -92,10 +92,10 @@ web-app credits. Every place that shows a balance must say so.
 | `/avatars/place`, `/avatars/status`, `spawn_agent_avatar` | none | Missing | 8 |
 | `place_world_tv` | none | Missing | 8 |
 | `broadcast_spatial_audio`, `broadcast_spatial_notification` | none | Missing | 8 |
-| `/plex/*` (browse Plex, Plex video -> world) | none | Missing | 8 |
-| `/paintings`, `/paintings/generate` (painting collection -> world) | none | Missing | 8 |
+| `/plex/*` (browse Plex, Plex video -> world) | `plex` op: browse, clip (ffmpeg, 60 s max), generate (gated) | Have (needs a stored token) | 8 |
+| `/paintings`, `/paintings/generate` (painting collection -> world) | `paintings` op: list, generate (gated) | Have | 8 |
 | `/narration`, `/narration/stream`, `/tts/*` | none | Missing | 8 (low) |
-| `/adb/devices` | none | Missing | 8 (low) |
+| `/adb/devices` | - | Dropped (no use in splatcraft) | - |
 | `/scenes`, `/scenes/bake` | - | Inspect | 8 |
 | `/default-agent` | - | Inspect | 8 |
 

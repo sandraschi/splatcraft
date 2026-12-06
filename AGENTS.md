@@ -24,7 +24,7 @@ so tools that write files must emit LF. After bulk writes, check:
 | `splatcraft-app` | L3 | egui desktop host, calls `dispatch` in-process, `--smoke` |
 
 CLI, MCP and app share `dispatch`. Never put logic in a front end.
-Ops: status, engine_status, inspect, convert, synth, edit, merge, render, worlds, library, prompts, settings, train, sharp, mesh, recolor, recipe, trellis, export, serve, hub.
+Ops: status, engine_status, inspect, convert, synth, edit, merge, render, worlds, library, prompts, settings, train, sharp, mesh, recolor, recipe, trellis, export, serve, hub, paintings, plex.
 
 Coordinate frames when handing data to other apps: splatcraft writes PLY in RDF (Y down);
 glTF and Marble's collider GLB are Y up (RUB). `mesh` builds its box in glTF's frame.

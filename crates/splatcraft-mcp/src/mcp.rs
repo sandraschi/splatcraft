@@ -327,6 +327,28 @@ pub fn tools_list() -> Value {
             }
         }));
         tools.push(json!({
+            "name": "splat_paintings",
+            "description": "Local paintings collection (root/<artist>/<title>.jpg, root from root or SPLATCRAFT_PAINTINGS_DIR). action=list (optional artist filter); action=generate path=<artist/file> builds the prompt 'Painting: {title} by {artist}. {prompt}' and calls worlds generate kind=image: a dry run (no credits) unless confirm_spend=true, which only the owner may approve.",
+            "inputSchema": {"type": "object", "properties": {
+                "action": {"type": "string", "enum": ["list", "generate"], "default": "list"},
+                "root": {"type": "string"}, "artist": {"type": "string"}, "path": {"type": "string"},
+                "prompt": {"type": "string"}, "name": {"type": "string"}, "model": {"type": "string"},
+                "confirm_spend": {"type": "boolean", "default": false}
+            }}
+        }));
+        tools.push(json!({
+            "name": "splat_plex",
+            "description": "Plex as a media source (url or PLEX_URL, default http://127.0.0.1:32400; token from PLEX_TOKEN or the credential store, never returned). action=status|libraries|browse (section, page, page_size)|episodes (rating_key)|item (rating_key)|clip (rating_key, start_secs, seconds 1-60: ffmpeg cuts a 720p clip into <data>/plex)|generate (clip, then worlds generate kind=video: a dry run unless confirm_spend=true, which only the owner may approve).",
+            "inputSchema": {"type": "object", "properties": {
+                "action": {"type": "string", "enum": ["status", "libraries", "browse", "episodes", "item", "clip", "generate"], "default": "status"},
+                "url": {"type": "string"}, "section": {"type": "string"}, "rating_key": {"type": "string"},
+                "page": {"type": "integer"}, "page_size": {"type": "integer"},
+                "start_secs": {"type": "integer"}, "seconds": {"type": "integer", "default": 20},
+                "overwrite": {"type": "boolean"}, "prompt": {"type": "string"}, "model": {"type": "string"},
+                "confirm_spend": {"type": "boolean", "default": false}
+            }}
+        }));
+        tools.push(json!({
             "name": "splat_hub",
             "description": "Marble Adventure Godot hub (worldlabs-mcp competition/marble-adventure). action=status: is the hub splatcraft started still running. action=launch: start it in Godot unless it already runs. project: the marble-adventure folder (or SPLATCRAFT_HUB_PROJECT). Only MARBLE_ACCESS_MODE, SPARK_BASE_URL and WORLDLABS_API_URL are passed from the project's ../.env.",
             "inputSchema": {
@@ -376,6 +398,8 @@ fn op_for(tool: &str) -> Option<&'static str> {
         "splat_export" => Some("export"),
         "splat_serve" => Some("serve"),
         "splat_hub" => Some("hub"),
+        "splat_paintings" => Some("paintings"),
+        "splat_plex" => Some("plex"),
         _ => None,
     }
 }
@@ -489,6 +513,8 @@ mod tests {
                 "splat_recipe",
                 "splat_trellis",
                 "splat_export",
+                "splat_paintings",
+                "splat_plex",
                 "splat_hub",
                 "splat_serve"
             ]

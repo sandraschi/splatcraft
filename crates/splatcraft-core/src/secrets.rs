@@ -23,13 +23,22 @@ pub struct Known {
     pub purpose: &'static str,
 }
 
-pub const KNOWN: &[Known] = &[Known {
-    name: "worlds",
-    env: "WORLDLABS_API_KEY",
-    service: "splatcraft",
-    entry: "worldlabs-api-key",
-    purpose: "World Labs Marble API key",
-}];
+pub const KNOWN: &[Known] = &[
+    Known {
+        name: "worlds",
+        env: "WORLDLABS_API_KEY",
+        service: "splatcraft",
+        entry: "worldlabs-api-key",
+        purpose: "World Labs Marble API key",
+    },
+    Known {
+        name: "plex",
+        env: "PLEX_TOKEN",
+        service: "splatcraft",
+        entry: "plex-token",
+        purpose: "Plex server token (for the plex media source)",
+    },
+];
 
 impl From<SecretError> for Error {
     fn from(e: SecretError) -> Self {
@@ -61,6 +70,18 @@ pub fn worlds_key_with(store: &dyn SecretStore) -> Result<String> {
         Some(s) => Ok(s.expose().to_string()),
         None => Err(Error::Auth(format!(
             "no World Labs API key: set {} or run `splatcraft-cli secret set worlds`",
+            k.env
+        ))),
+    }
+}
+
+/// The Plex token for the plex op. Same rules as the World Labs key.
+pub fn plex_token() -> Result<String> {
+    let k = find("plex")?;
+    match resolve(&OsStore, k.env, k.service, k.entry)? {
+        Some(s) => Ok(s.expose().to_string()),
+        None => Err(Error::Auth(format!(
+            "no Plex token: set {} or run `splatcraft-cli secret set plex`",
             k.env
         ))),
     }

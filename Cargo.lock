@@ -4663,6 +4663,7 @@ version = "0.1.0"
 dependencies = [
  "craft-secrets",
  "gltf",
+ "reqwest",
  "serde",
  "serde_json",
  "splat-formats",
