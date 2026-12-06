@@ -1,12 +1,16 @@
 # Two ways to make splats
 
-| | DIY (local, free) | World Labs Marble (cloud, paid) |
-|---|---|---|
-| Input | video, a folder of photos, or a COLMAP dataset; one photo with SHARP | text prompt, one or more images, or a short video |
-| Runs on | your GPU | World Labs' servers |
-| Cost | electricity | API credits (about 1500 per world) |
-| Result | a splat of what you filmed | a whole explorable world, often with a collider mesh and a panorama |
-| Time | minutes to hours | minutes |
+**DIY (local, free)**
+
+- Input: video, a folder of photos, or a COLMAP dataset; one photo with SHARP.
+- Runs on your GPU, costs only electricity, takes minutes to hours.
+- Result: a splat of what you filmed.
+
+**World Labs Marble (cloud, paid)**
+
+- Input: a text prompt, one or more images, or a short video.
+- Runs on World Labs' servers, costs API credits (about 1500 per world), takes minutes.
+- Result: a whole explorable world, often with a collider mesh and a panorama.
 
 **DIY** suits real objects and rooms you can walk around with a camera. See *DIY pipeline*.
 

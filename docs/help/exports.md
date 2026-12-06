@@ -1,11 +1,12 @@
 # Exports and VR hand-offs
 
-| Target | What happens | Needs |
-|---|---|---|
-| Blender | a `.blend` with the splat (as points) and its collider | Blender 4.x |
-| Unity | splat and collider copied into `Assets/SplatCraft/<name>/` of your project | a Unity project; glTFast for the collider |
-| Resonite | the collider placed in your world; a URL for the splat to paste in | Resonite hosting a world with ResoniteLink on; XRCraft |
-| Overte | the collider placed as a model, optional panorama skybox | a local Overte domain; XRCraft |
+- **Blender**: a `.blend` with the splat (as points) and its collider. Needs Blender 4.x.
+- **Unity**: splat and collider copied into `Assets/SplatCraft/<name>/` of your project.
+  Needs a Unity project; glTFast for the collider.
+- **Resonite**: the collider placed in your world, and a URL for the splat to paste in.
+  Needs Resonite hosting a world with ResoniteLink on, and XRCraft.
+- **Overte**: the collider placed as a model, optional panorama skybox. Needs a local
+  Overte domain and XRCraft.
 
 A `.glb` next to the splat is used as the collider automatically. Every export has a plan
 mode that shows what would happen first.
