@@ -25,6 +25,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
+          # xtask's wasm step fails in CI when the target is missing.
+          targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
       # Snapshot goldens are Mesa lavapipe renders, so Linux gets the software
       # Vulkan driver; the pixel tests are skipped on macOS and Windows.
