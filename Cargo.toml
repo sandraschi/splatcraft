@@ -9,6 +9,7 @@ members = [
     "crates/splatcraft-core",
     "crates/splatcraft-mcp",
     "crates/splatcraft-app",
+    "xtask",
 ]
 resolver = "2"
 

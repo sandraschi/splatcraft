@@ -338,7 +338,10 @@ mod tests {
 
     /// Pixel test (Linux goldens): the engines step with pinned data, light skin.
     #[test]
-    #[cfg_attr(windows, ignore = "needs a wgpu device; the goldens are Linux renders")]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "the goldens are Linux (Mesa lavapipe) renders"
+    )]
     fn snapshot_wizard_engines_light() {
         use craft_biz_ui::skins::{self, SkinState};
         let mut skin = SkinState {

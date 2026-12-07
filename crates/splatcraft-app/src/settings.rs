@@ -960,7 +960,10 @@ mod tests {
     // results are dropped in one test. Regenerate with UPDATE_SNAPSHOTS=1 on Linux.
 
     #[test]
-    #[cfg_attr(windows, ignore = "needs a wgpu device; the goldens are Linux renders")]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "the goldens are Linux (Mesa lavapipe) renders"
+    )]
     fn snapshot_settings_worldlabs_dark() {
         snap(
             skins::SkinId::BattleConsole,
@@ -970,7 +973,10 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(windows, ignore = "needs a wgpu device; the goldens are Linux renders")]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "the goldens are Linux (Mesa lavapipe) renders"
+    )]
     fn snapshot_settings_worldlabs_light() {
         snap(
             skins::SkinId::DaylightStudio,
@@ -980,7 +986,10 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(windows, ignore = "needs a wgpu device; the goldens are Linux renders")]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "the goldens are Linux (Mesa lavapipe) renders"
+    )]
     fn snapshot_settings_engines_light() {
         snap(
             skins::SkinId::DaylightStudio,
@@ -990,7 +999,10 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(windows, ignore = "needs a wgpu device; the goldens are Linux renders")]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "the goldens are Linux (Mesa lavapipe) renders"
+    )]
     fn snapshot_settings_appearance_dark() {
         snap(
             skins::SkinId::BattleConsole,
@@ -1000,7 +1012,10 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(windows, ignore = "needs a wgpu device; the goldens are Linux renders")]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "the goldens are Linux (Mesa lavapipe) renders"
+    )]
     fn snapshot_settings_appearance_light() {
         snap(
             skins::SkinId::DaylightStudio,
@@ -1037,7 +1052,10 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(windows, ignore = "needs a wgpu device; the goldens are Linux renders")]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "the goldens are Linux (Mesa lavapipe) renders"
+    )]
     fn snapshot_settings_data_light() {
         snap(
             skins::SkinId::DaylightStudio,

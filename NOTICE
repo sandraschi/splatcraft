@@ -1,0 +1,11 @@
+splatcraft
+Copyright (c) 2026 the splatcraft contributors (sandraschi).
+Licensed under the MIT License or the Apache License, Version 2.0, at your option.
+
+splatcraft is an independent, clean-room native Rust application in the Craft App
+ecosystem. It is not affiliated with, endorsed by or sponsored by World Labs, Niantic,
+Apple, Unity Technologies, the Blender Foundation, the Godot project, Overte, Yellow Dog
+Man Studios (Resonite) or Plex. Their names are used only to say which file formats and
+services splatcraft can work with. It reads and writes the openly documented PLY and SPZ
+splat formats for interoperability and contains no code from those products.
+Per-file asset provenance and licences are recorded in ATTRIBUTION.md.

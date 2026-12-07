@@ -147,7 +147,10 @@ mod tests {
     /// Pixel test (Linux goldens, like the Settings ones): the Exports topic
     /// has headings, a table and code spans, in the light skin.
     #[test]
-    #[cfg_attr(windows, ignore = "needs a wgpu device; the goldens are Linux renders")]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "the goldens are Linux (Mesa lavapipe) renders"
+    )]
     fn snapshot_help_exports_light() {
         use craft_biz_ui::skins::{self, SkinState};
         let mut skin = SkinState {
