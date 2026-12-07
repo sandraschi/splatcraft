@@ -23,7 +23,7 @@ only with a separately installed program).
 | Orbit camera | partial | Orbit, zoom, reset. No pan, no fly mode, no focus-on-point. |
 | Keyboard camera | partial | See `docs/target-app-parity.md` section 4; arrow keys, +/- and Home since 2026-12-07. |
 | Camera paths | missing | No keyframed camera, no flythrough video. `render` makes one still per call (yaw, pitch, distance). |
-| Viewport vs headless render | untested | The eye-check of the live viewport against `docs/screenshots/plant-front.png` is still open (Tier 11). |
+| Viewport vs headless render | done | Eye-checked 2026-12-07 with the same camera: same orientation and colours (`docs/images/app-dark.png` vs `docs/screenshots/plant-front.png`). Not a pixel comparison. |
 | Measurement, grid, axes overlay | missing | |
 
 ## Editing
@@ -64,5 +64,5 @@ only with a separately installed program).
 |---|---|---|
 | Translations | missing | English only; no translation system yet (Craft rule 16). |
 | Screen reader names on the viewport | partial | The viewport reports a role and label since 2026-12-07; panels use egui's built-in widget names. Not checked with a screen reader. |
-| Real app screenshots | missing | `docs/images/` dark and light shots of the full window are still to take. |
+| Real app screenshots | done | `docs/images/app-dark.png`, `app-light.png` (`splatcraft --screenshot`). |
 | LLM chat | missing | Settings has the LLM tab; the chat layer waits on the owner's choice (Tier 9). |

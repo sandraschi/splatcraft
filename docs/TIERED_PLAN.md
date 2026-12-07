@@ -57,7 +57,7 @@ Tier 1: Core Engine ──> Tier 2: MCP / CLI ──> Tier 3: Desktop UI ──>
 
 ## Shown after the tiers
 
-On 2026-11-14 the release CLI rendered Marcel Padilla's houseplant capture (CC-BY-4.0, 113,648 splats, SH degree 0) to `docs/screenshots/plant-front.png`. The ply and a second angle are outside the repo at `D:\Dev\tools\splatcraft\scans\plant\`. Brush and COLMAP are present when `SPLATCRAFT_TOOLS` points at `D:\Dev\tools\splatcraft`. A local training run from an orbit photo set has not been started. Viewport eye-check against that still is still open.
+On 2026-11-14 the release CLI rendered Marcel Padilla's houseplant capture (CC-BY-4.0, 113,648 splats, SH degree 0) to `docs/screenshots/plant-front.png`. The ply and a second angle are outside the repo at `D:\Dev\tools\splatcraft\scans\plant\`. Brush and COLMAP are present when `SPLATCRAFT_TOOLS` points at `D:\Dev\tools\splatcraft`. A local training run from an orbit photo set has not been started. Viewport eye-check against that still: done 2026-12-07 (`docs/images/app-dark.png`, same camera, yaw 18 pitch -8): same orientation (no mirrored or flipped axis), same leaf and pot colours; the viewport frames tighter because its aspect is taller.
 
 ---
 
@@ -326,10 +326,17 @@ Phase 10c - Extensive help
 
 ### Tier 11 - Installer, Storytold beta, evidence (est. 1 day)
 
-- [ ] Per-user NSIS setup.exe in `scripts/release.ps1`, beside the plain exes, launcher
-      portable zip, `.mcpb` and `SHA256SUMS.txt`.
-- [ ] Storytold beta P0 to P2 from [`STORYTOLD_BETA_TODO.md`](STORYTOLD_BETA_TODO.md): NOTICE,
-      ATTRIBUTION, licence allowlist, `cargo xtask ci`, CI and release workflows,
-      `packaging/env.sh`, feature names, parity / gaps docs, accessibility.
-- [ ] Real app screenshots in dark and light, viewport eye-check against `plant-front.png`
-      (open since Tier 3), and the first real local training run (open since Tier 5).
+- [x] Per-user NSIS setup.exe in `scripts/release.ps1`, beside the plain exes, launcher
+      portable zip, `.mcpb` and `SHA256SUMS.txt`. Installer tested with makensis plus a
+      silent install, CLI run and silent uninstall (2026-12-06, a7de516).
+- [x] Storytold beta P0 to P2 from [`STORYTOLD_BETA_TODO.md`](STORYTOLD_BETA_TODO.md): NOTICE,
+      ATTRIBUTION, licence allowlist, `cargo xtask ci`, CI workflow, `packaging/env.sh`
+      (93f8ea1); feature names, parity / gaps docs, shared agent rules, MCP automation
+      roots, no script host, keyboard viewport (2026-12-07). Partial: no release workflow
+      (releases stay local, see the beta TODO); accessibility not checked with a screen
+      reader.
+- [x] Real app screenshots in dark and light (`docs/images/`, taken with the new
+      `splatcraft --screenshot` mode on Goliath) and the viewport eye-check against
+      `plant-front.png` (2026-12-07).
+- [ ] The first real local training run (open since Tier 5): needs an orbit capture of a
+      real object; none is on Goliath.

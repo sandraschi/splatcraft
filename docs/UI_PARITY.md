@@ -38,9 +38,11 @@ for the same scene and camera.
 Viewport compiles, app starts on the wgpu backend, shared scene path
 passes the GPU render test. Headless `render` of a real 113,648-splat
 capture is `docs/screenshots/plant-front.png` (1280x960, yaw 18, pitch -8,
-opaque black, covered_fraction 0.291). Mouse feel and window-surface
-color are not yet eye-judged against that still. This file is the bar
-that judgment must clear.
+opaque black, covered_fraction 0.291). On 2026-12-07 the live window
+was captured with the same camera (`splatcraft --open plant.ply
+--screenshot docs/images/app-dark.png --view 18,-8`): orientation and
+colour match the still by eye. Mouse feel is still unjudged, and the
+goldens for a loaded scene are not locked yet (they need a GPU in CI).
 
 ## 4. Screenshots
 

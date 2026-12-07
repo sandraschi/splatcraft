@@ -64,6 +64,7 @@ measured parity report. `docs/gaps.md` has the detail per area.
 
 ## 5. Evidence still to collect
 
-- Viewport eye-check against `docs/screenshots/plant-front.png`.
-- Full-window screenshots, dark and light, in `docs/images/`.
 - One real DIY training run from an orbit capture.
+
+Done 2026-12-07: viewport eye-check against `docs/screenshots/plant-front.png`, full-window
+screenshots in `docs/images/`.

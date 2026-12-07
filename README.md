@@ -44,6 +44,11 @@ nothing else is claimed:
   Marcel Padilla's houseplant capture (CC-BY-4.0, 113,648 splats) to
   `docs/screenshots/plant-front.png`. That file is a published capture rendered here, not a
   scan trained on this machine.
+
+  The live window with the same capture, dark and light skin (taken with
+  `splatcraft --open plant.ply --screenshot out.png --skin dark|light --view 18,-8`):
+  [`docs/images/app-dark.png`](docs/images/app-dark.png),
+  [`docs/images/app-light.png`](docs/images/app-light.png).
 - `worlds`: World Labs Marble client (absorbs worldlabs-mcp): `ledger`, `credits`, `generate`,
   `status` (optional wait), `fetch` (SPZ splats, collider mesh, pano, thumbnail), `list`.
   Request shapes follow the working Python bridge. Tested against a scripted fake transport
