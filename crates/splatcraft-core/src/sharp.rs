@@ -108,6 +108,7 @@ fn plan_or_start(args: &Value, start: bool) -> Result<Value> {
         Some(raw) => abs(resolve(raw)?)?,
         None => image.with_file_name(format!("{stem}.sharp.ply")),
     };
+    let output = crate::paths::writable(output)?;
     let ext = output
         .extension()
         .and_then(|e| e.to_str())

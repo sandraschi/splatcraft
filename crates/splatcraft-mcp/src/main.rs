@@ -22,8 +22,17 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Run the MCP server over stdio.
-    Mcp,
+    /// Run the MCP server over stdio. Both roots are required (Craft rule 18):
+    /// user paths are read only inside either root and written only inside
+    /// the write root.
+    Mcp {
+        /// Folder the agent may read from.
+        #[arg(long, value_name = "DIR")]
+        automation_read_root: std::path::PathBuf,
+        /// Folder the agent may write to (also readable).
+        #[arg(long, value_name = "DIR")]
+        automation_write_root: std::path::PathBuf,
+    },
     /// Version, ops and supported formats.
     Status,
     /// Probe external engines. Nothing runs unless --versions is given.
@@ -258,7 +267,7 @@ enum Cmd {
         input: String,
         #[arg(long)]
         output: String,
-        /// ghibli, cyberpunk, or ova.
+        /// pastoral, cyberpunk, or ova.
         #[arg(long)]
         recipe: String,
         #[arg(long)]
@@ -382,9 +391,20 @@ fn run(op: &str, args: Value) -> i32 {
 fn main() {
     let cli = Cli::parse();
     let code = match cli.cmd {
-        Cmd::Mcp => {
-            mcp::run_stdio();
-            0
+        Cmd::Mcp {
+            automation_read_root,
+            automation_write_root,
+        } => {
+            if let Err(e) = splatcraft_core::paths::set_automation_roots(
+                &automation_read_root,
+                &automation_write_root,
+            ) {
+                eprintln!("splatcraft-cli mcp: {e}");
+                2
+            } else {
+                mcp::run_stdio();
+                0
+            }
         }
         Cmd::Status => run("status", json!({})),
         Cmd::Engines { versions } => run("engine_status", json!({"versions": versions})),

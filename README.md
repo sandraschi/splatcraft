@@ -53,7 +53,7 @@ nothing else is claimed:
   `plan` (dry run, shows every stage), `start`, `status`, `log`, `cancel`, `list`. Details below.
 - `mesh`: GLB box collider from the finite positions in the file. Marble's downloaded
   collider is a separate fetch asset.
-- `recolor`: tints near-grey splats with `ghibli`, `cyberpunk`, or `ova` and writes a
+- `recolor`: tints near-grey splats with `pastoral`, `cyberpunk`, or `ova` and writes a
   texturecraft bridge JSON beside the output. Saturated splats are unchanged.
 - `recipe`: offline democraft runs `info`, `convert`, `collider`, and `recolor`.
 - `trellis`: one object photo to a TRELLIS.2 textured GLB (`plan` is dry, `start` is a detached job). Resolution 512, 1024, or 1536. This is a mesh, not a splat, so the viewport does not open it. The official model install is Linux with a 24GB NVIDIA GPU. `SPLATCRAFT_TRELLIS2` can point at another runner with the same arguments. fal.ai is not used.
@@ -105,7 +105,7 @@ Where the tools are found (first hit wins): env override `SPLATCRAFT_BRUSH`, `_N
 even though the files are there. ffmpeg is on PATH. `SPLATCRAFT_CLI` overrides the supervisor binary.
 
 `mesh` writes a GLB box collider from the finite positions in a splat file. `recolor`
-tints near-grey splats with `ghibli`, `cyberpunk`, or `ova` and writes a texturecraft
+tints near-grey splats with `pastoral`, `cyberpunk`, or `ova` and writes a texturecraft
 bridge JSON beside the output. `recipe info|convert|collider|recolor` are the offline
 democraft runs. SH rotation is still not built. See the plan below.
 
@@ -121,7 +121,7 @@ cargo run -p splatcraft-mcp -- merge --inputs a.ply b.spz --output m.ply
 cargo run -p splatcraft-mcp -- render --input a.ply --output a.png --yaw-deg 30
 cargo run -p splatcraft-mcp -- worlds --args "@dry.json"   # {"action":"generate","prompt":"...","...":"..."} is a dry run
 cargo run -p splatcraft-mcp -- mesh --input a.ply --output a.glb
-cargo run -p splatcraft-mcp -- recolor --input a.ply --output tinted.ply --recipe ghibli
+cargo run -p splatcraft-mcp -- recolor --input a.ply --output tinted.ply --recipe pastoral
 cargo run -p splatcraft-mcp -- recipe collider --out ./out
 cargo run -p splatcraft-mcp -- train --args "@plan.json"   # {"action":"plan","video":"clip.mp4","output":"out.ply"}
 cargo run -p splatcraft-mcp -- trellis --args "@photo.json" # {"action":"plan","image":"object.png","resolution":512}

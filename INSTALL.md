@@ -80,7 +80,7 @@ CLI, Windsurf, Cline and most others):
   "mcpServers": {
     "splatcraft": {
       "command": "C:/path/to/splatcraft-cli.exe",
-      "args": ["mcp"],
+      "args": ["mcp", "--automation-read-root", "C:/path/to/splats", "--automation-write-root", "C:/path/to/splats/out"],
       "env": { "SPLATCRAFT_TOOLS": "C:/path/to/tools" }
     }
   }
@@ -90,7 +90,7 @@ CLI, Windsurf, Cline and most others):
 Claude Code:
 
 ```
-claude mcp add splatcraft -- C:/path/to/splatcraft-cli.exe mcp
+claude mcp add splatcraft -- C:/path/to/splatcraft-cli.exe mcp --automation-read-root C:/path/to/splats --automation-write-root C:/path/to/splats/out
 ```
 
 VS Code (`servers`, explicit `type`):
@@ -101,7 +101,7 @@ VS Code (`servers`, explicit `type`):
     "splatcraft": {
       "type": "stdio",
       "command": "C:/path/to/splatcraft-cli.exe",
-      "args": ["mcp"]
+      "args": ["mcp", "--automation-read-root", "C:/path/to/splats", "--automation-write-root", "C:/path/to/splats/out"]
     }
   }
 }
@@ -116,7 +116,7 @@ Zed (`context_servers`; `command` is an object with `path`, `args`, `env`; no `t
       "source": "custom",
       "command": {
         "path": "C:/path/to/splatcraft-cli.exe",
-        "args": ["mcp"],
+        "args": ["mcp", "--automation-read-root", "C:/path/to/splats", "--automation-write-root", "C:/path/to/splats/out"],
         "env": { "SPLATCRAFT_TOOLS": "C:/path/to/tools" }
       }
     }
@@ -124,12 +124,12 @@ Zed (`context_servers`; `command` is an object with `path`, `args`, `env`; no `t
 }
 ```
 
-Codex CLI (`codex mcp add splatcraft -- C:/path/to/splatcraft-cli.exe mcp` also works):
+Codex CLI (`codex mcp add splatcraft -- C:/path/to/splatcraft-cli.exe mcp --automation-read-root ... --automation-write-root ...` also works):
 
 ```toml
 [mcp_servers.splatcraft]
 command = "C:/path/to/splatcraft-cli.exe"
-args = ["mcp"]
+args = ["mcp", "--automation-read-root", "C:/path/to/splats", "--automation-write-root", "C:/path/to/splats/out"]
 env = { SPLATCRAFT_TOOLS = "C:/path/to/tools" }
 ```
 
@@ -141,13 +141,20 @@ OpenCode (`mcp` key, `type: "local"`, `command` is one array, env key is `enviro
   "mcp": {
     "splatcraft": {
       "type": "local",
-      "command": ["C:/path/to/splatcraft-cli.exe", "mcp"],
+      "command": ["C:/path/to/splatcraft-cli.exe", "mcp", "--automation-read-root", "C:/path/to/splats", "--automation-write-root", "C:/path/to/splats/out"],
       "enabled": true,
       "environment": { "SPLATCRAFT_TOOLS": "C:/path/to/tools" }
     }
   }
 }
 ```
+
+The two roots are required: `splatcraft-cli mcp` refuses to start without both, and both
+must be existing folders. An agent can then read files only inside either folder and write
+only inside the write folder (relative paths land in the write folder). The app's own data
+folder (settings, jobs, ledger, downloads it keeps for itself) is not a user path and is not
+limited by them. The roots apply to MCP only; the CLI and the desktop app are not confined
+unless `SPLATCRAFT_ROOT` is set.
 
 Notes: these formats were taken from each tool's current documentation, but hosts change
 them often. If a host rejects the entry, read that host's own MCP docs rather than guessing,

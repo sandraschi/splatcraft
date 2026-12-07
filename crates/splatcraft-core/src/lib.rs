@@ -6,6 +6,7 @@
 #![deny(clippy::panic)]
 #![deny(clippy::unimplemented)]
 #![deny(clippy::todo)]
+#![deny(unsafe_code)]
 
 pub mod board;
 pub mod diagnostics;
@@ -30,6 +31,8 @@ pub mod sharp;
 pub mod studio;
 pub mod train;
 pub mod trellis;
+#[cfg(windows)]
+mod winproc;
 pub mod worlds;
 pub mod xr;
 

@@ -256,14 +256,14 @@ pub fn tools_list() -> Value {
         }));
         tools.push(json!({
             "name": "splat_recolor",
-            "description": "Tint near-grey splats (SH DC channel spread at or below grey_delta, default 0.08) with a named recipe and write a texturecraft bridge JSON beside the output. action=list returns the recipes and needs no paths. Recipes: ghibli, cyberpunk, ova. Saturated splats are left unchanged. Higher SH bands on tinted splats are cleared.",
+            "description": "Tint near-grey splats (SH DC channel spread at or below grey_delta, default 0.08) with a named recipe and write a texturecraft bridge JSON beside the output. action=list returns the recipes and needs no paths. Recipes: pastoral, cyberpunk, ova. Saturated splats are left unchanged. Higher SH bands on tinted splats are cleared.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "action": {"type": "string", "enum": ["list"]},
                     "input": {"type": "string"},
                     "output": {"type": "string"},
-                    "recipe": {"type": "string", "enum": ["ghibli", "cyberpunk", "ova"]},
+                    "recipe": {"type": "string", "enum": ["pastoral", "cyberpunk", "ova"]},
                     "grey_delta": {"type": "number", "minimum": 0, "maximum": 1, "default": 0.08},
                     "overwrite": {"type": "boolean", "default": false}
                 }
@@ -271,7 +271,7 @@ pub fn tools_list() -> Value {
         }));
         tools.push(json!({
             "name": "splat_recipe",
-            "description": "Run an offline democraft recipe into a directory. name: info (inspect a synthetic scene), convert (ply to spz), collider (GLB box), recolor (ghibli tint of a grey scene plus texturecraft bridge).",
+            "description": "Run an offline democraft recipe into a directory. name: info (inspect a synthetic scene), convert (ply to spz), collider (GLB box), recolor (pastoral tint of a grey scene plus texturecraft bridge).",
             "inputSchema": {
                 "type": "object",
                 "properties": {

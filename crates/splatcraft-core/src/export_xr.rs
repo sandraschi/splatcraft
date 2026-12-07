@@ -272,15 +272,7 @@ pub(crate) fn resonite(args: &Value) -> Result<Value> {
     }
     if flag(args, "autostart") && !crate::launch::image_running("Resonite.exe") {
         let url = format!("steam://rungameid/{RESONITE_STEAM_ID}");
-        let explorer =
-            Path::new(&std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into()))
-                .join("explorer.exe");
-        crate::launch::spawn(
-            &explorer,
-            &[url.as_str()],
-            &[],
-            crate::launch::Window::Normal,
-        )?;
+        crate::launch::open_url(&url)?;
         return Ok(json!({
             "success": true, "target": "resonite", "started_resonite": true,
             "next": "Resonite is starting through Steam. Host or join a world, enable ResoniteLink in the session settings, then run this export again (without autostart).",

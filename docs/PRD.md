@@ -39,7 +39,7 @@ generate, and train splats without moving secrets through the LLM context.
   secrets; only `splatcraft-cli secret set|status|delete`.
 - `mesh`: GLB box collider from the file's own finite positions. Marble's
   downloaded collider stays a fetch asset.
-- `recolor`: tints near-grey SH DC with `ghibli`, `cyberpunk`, or `ova`,
+- `recolor`: tints near-grey SH DC with `pastoral`, `cyberpunk`, or `ova`,
   clears higher SH bands on those splats, and writes a texturecraft bridge
   JSON beside the output. Saturated splats are left unchanged.
 - `recipe`: offline democraft runs `info`, `convert`, `collider`, `recolor`.

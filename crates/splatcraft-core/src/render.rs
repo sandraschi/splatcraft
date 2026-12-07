@@ -38,7 +38,7 @@ fn map_view(e: ViewError) -> Error {
 
 pub fn render(args: &Value) -> Result<Value> {
     let input = resolve(str_arg(args, "input")?)?;
-    let output = resolve(str_arg(args, "output")?)?;
+    let output = crate::paths::resolve_out(str_arg(args, "output")?)?;
     let overwrite = args
         .get("overwrite")
         .and_then(Value::as_bool)

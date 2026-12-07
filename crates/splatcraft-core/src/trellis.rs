@@ -146,6 +146,7 @@ fn plan_or_start(action: &str, args: &Value) -> Result<Value> {
         Some(p) => abs(resolve(p)?)?,
         None => image.with_file_name(format!("{stem}.trellis2.glb")),
     };
+    let output = crate::paths::writable(output)?;
     if output
         .extension()
         .and_then(|e| e.to_str())

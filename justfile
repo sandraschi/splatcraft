@@ -20,9 +20,10 @@ fmt-check:
 # All gates in one command
 ci: fmt-check check test
 
-# MCP stdio server (a client normally starts this; useful for a manual probe)
-run-mcp:
-    $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"; cargo run -q -p splatcraft-mcp -- mcp
+# MCP stdio server (a client normally starts this; useful for a manual probe).
+# Both folders must exist: agents read inside either and write only inside `write`.
+run-mcp read write:
+    $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"; cargo run -q -p splatcraft-mcp -- mcp --automation-read-root "{{read}}" --automation-write-root "{{write}}"
 
 # CLI smoke: status then engine probe
 run-cli:

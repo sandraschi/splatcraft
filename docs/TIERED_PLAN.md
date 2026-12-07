@@ -52,7 +52,7 @@ Tier 1: Core Engine ──> Tier 2: MCP / CLI ──> Tier 3: Desktop UI ──>
 ### Tier 5 - Local collision mesh, texturecraft recolor, and democraft recipes
 - [x] Collision mesh generated from the splat in this repo (`mesh`, GLB box). Marble's downloaded collider stays a fetch asset.
 - [x] Texturecraft bridge so grey splats can be recolored (`recolor` writes `*.texturecraft.json`).
-- [x] Recolor recipes for grey splats: `ghibli`, `cyberpunk`, `ova`.
+- [x] Recolor recipes for grey splats: `pastoral` (was `ghibli`, renamed 2026-12-07), `cyberpunk`, `ova`.
 - [x] Democraft recipes: `recipe info`, `recipe convert`, `recipe collider`, `recipe recolor`.
 
 ## Shown after the tiers

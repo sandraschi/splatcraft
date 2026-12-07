@@ -86,7 +86,7 @@ fn project_arg(args: &Value) -> Result<PathBuf> {
                 )
             })?,
     };
-    let p = abs(resolve(&raw)?)?;
+    let p = crate::paths::writable(abs(resolve(&raw)?)?)?;
     if !p.join("Assets").is_dir() || !p.join("Packages").join("manifest.json").is_file() {
         return Err(Error::Invalid(format!(
             "{} is not a Unity project (needs Assets/ and Packages/manifest.json)",

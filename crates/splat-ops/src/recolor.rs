@@ -18,7 +18,7 @@ pub struct Recipe {
 /// Offline colour recipes. These are the recolor presets, not Marble assets.
 pub const RECIPES: &[Recipe] = &[
     Recipe {
-        id: "ghibli",
+        id: "pastoral",
         tint: [0.62, 0.78, 0.55],
     },
     Recipe {
@@ -31,6 +31,10 @@ pub const RECIPES: &[Recipe] = &[
     },
 ];
 
+/// Earlier recipe ids still accepted on input (legacy-alias), never listed.
+/// Renamed 2026-12-07 under the Craft naming rule (docs/feature-names.md).
+const LEGACY: &[(&str, &str)] = &[("ghibli", "pastoral")]; // legacy-alias
+
 pub struct RecolorStats {
     pub tinted: usize,
     pub skipped_color: usize,
@@ -38,6 +42,10 @@ pub struct RecolorStats {
 }
 
 pub fn find(id: &str) -> Result<&'static Recipe> {
+    let id = LEGACY
+        .iter()
+        .find(|(old, _)| old.eq_ignore_ascii_case(id))
+        .map_or(id, |(_, new)| new);
     RECIPES
         .iter()
         .find(|r| r.id.eq_ignore_ascii_case(id))
@@ -140,7 +148,7 @@ mod tests {
             scene.opacities.push(0.0);
             scene.sh_dc.push(dc);
         }
-        let recipe = find("ghibli").unwrap();
+        let recipe = find("pastoral").unwrap();
         let (out, stats) = apply(&scene, recipe, 0.08).unwrap();
         assert_eq!(stats.tinted, 1);
         assert_eq!(stats.skipped_color, 1);
@@ -160,6 +168,12 @@ mod tests {
         let (out, stats) = apply(&s, find("ova").unwrap(), 0.08).unwrap();
         assert_eq!(stats.tinted, 1);
         assert!(out.sh_rest.iter().all(|v| *v == 0.0));
+    }
+
+    #[test]
+    fn renamed_recipe_id_still_resolves() {
+        assert_eq!(find("ghibli").unwrap().id, find("pastoral").unwrap().id); // legacy-alias
+        assert!(RECIPES.iter().all(|r| r.id != "ghibli")); // legacy-alias
     }
 
     #[test]

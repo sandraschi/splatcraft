@@ -419,7 +419,7 @@ fn status<T: Transport>(args: &Value, make: impl FnOnce() -> Result<T>) -> Resul
 
 fn fetch<T: Transport>(args: &Value, make: impl FnOnce() -> Result<T>) -> Result<Value> {
     let dest = match opt_str(args, "dest")? {
-        Some(d) if !d.trim().is_empty() => resolve(d)?,
+        Some(d) if !d.trim().is_empty() => crate::paths::resolve_out(d)?,
         _ => data_dir()?.join("worlds"),
     };
     let which: Vec<Which> = match args.get("assets").and_then(Value::as_array) {
@@ -521,7 +521,7 @@ fn gallery_fetch(args: &Value) -> Result<Value> {
         .or(opt_str(args, "world_id")?)
         .unwrap_or("gallery_world");
     let dest = match opt_str(args, "dest")? {
-        Some(d) if !d.trim().is_empty() => resolve(d)?,
+        Some(d) if !d.trim().is_empty() => crate::paths::resolve_out(d)?,
         _ => data_dir()?.join("worlds").join("gallery"),
     };
     let r = splat_worlds::gallery::download_public_spz(url, &dest, name, flag(args, "overwrite"))?;

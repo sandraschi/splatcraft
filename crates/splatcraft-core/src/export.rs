@@ -251,6 +251,7 @@ fn blender(args: &Value) -> Result<Value> {
             anchor.with_file_name(format!("{stem}.blend"))
         }
     };
+    let output = crate::paths::writable(output)?;
     if ext_of(&output) != "blend" {
         return Err(Error::Invalid("output must end in .blend".into()));
     }

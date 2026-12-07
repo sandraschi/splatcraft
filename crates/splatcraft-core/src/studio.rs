@@ -18,7 +18,7 @@ const DEFAULT_GREY_DELTA: f64 = 0.08;
 
 pub fn mesh_op(args: &Value) -> Result<Value> {
     let input = resolve(str_arg(args, "input")?)?;
-    let output = resolve(str_arg(args, "output")?)?;
+    let output = crate::paths::resolve_out(str_arg(args, "output")?)?;
     let overwrite = flag(args, "overwrite");
     require_ext(&output, "glb")?;
     refuse_same(&input, &output)?;
@@ -50,7 +50,7 @@ pub fn recolor_op(args: &Value) -> Result<Value> {
         return Ok(recipe_list());
     }
     let input = resolve(str_arg(args, "input")?)?;
-    let output = resolve(str_arg(args, "output")?)?;
+    let output = crate::paths::resolve_out(str_arg(args, "output")?)?;
     let overwrite = flag(args, "overwrite");
     let recipe_id = str_arg(args, "recipe")?;
     let grey_delta = args
@@ -111,7 +111,7 @@ pub fn recolor_op(args: &Value) -> Result<Value> {
 
 pub fn recipe_op(args: &Value) -> Result<Value> {
     let name = str_arg(args, "name")?.to_ascii_lowercase();
-    let out = resolve(str_arg(args, "out")?)?;
+    let out = crate::paths::resolve_out(str_arg(args, "out")?)?;
     if out.exists() && !out.is_dir() {
         return Err(Error::Invalid(format!(
             "'{}' is a file; --out must be a directory",
@@ -234,14 +234,14 @@ fn recipe_recolor(out: &Path) -> Result<Value> {
     let done = recolor_op(&json!({
         "input": ply.to_string_lossy(),
         "output": tinted.to_string_lossy(),
-        "recipe": "ghibli",
+        "recipe": "pastoral",
         "overwrite": true,
     }))?;
     let report = out.join("recolor-report.md");
     write_bytes(
         &report,
         format!(
-            "# SplatCraft recolor recipe\n\n- recipe: ghibli\n- tinted: {}\n- bridge: {}\n",
+            "# SplatCraft recolor recipe\n\n- recipe: pastoral\n- tinted: {}\n- bridge: {}\n",
             done["tinted"], done["bridge"]
         )
         .as_bytes(),

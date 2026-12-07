@@ -82,6 +82,8 @@ pub fn status() -> Value {
         "ops": crate::OPS,
         "formats": {"read": ["ply", "spz (v2, v3)"], "write": ["ply", "spz (v3)"]},
         "root": std::env::var("SPLATCRAFT_ROOT").ok(),
+        "automation_roots": crate::paths::automation_roots()
+            .map(|(read, write)| json!({"read": read, "write": write})),
     })
 }
 
@@ -185,7 +187,7 @@ fn convert_via_splat_transform(input: &Path, output: &Path, overwrite: bool) -> 
 
 pub fn convert(args: &Value) -> Result<Value> {
     let input = resolve(str_arg(args, "input")?)?;
-    let output = resolve(str_arg(args, "output")?)?;
+    let output = crate::paths::resolve_out(str_arg(args, "output")?)?;
     let overwrite = args
         .get("overwrite")
         .and_then(Value::as_bool)
@@ -231,7 +233,7 @@ pub fn convert(args: &Value) -> Result<Value> {
 }
 
 pub fn synth(args: &Value) -> Result<Value> {
-    let path = resolve(str_arg(args, "path")?)?;
+    let path = crate::paths::resolve_out(str_arg(args, "path")?)?;
     let count = args.get("count").and_then(Value::as_u64).unwrap_or(1000);
     if count > 5_000_000 {
         return Err(Error::Invalid(

@@ -186,7 +186,7 @@ impl Default for SplatApp {
             synth_count: "1000".to_string(),
             synth_degree: "0".to_string(),
             synth_seed: "1".to_string(),
-            recolor_recipe: "ghibli".to_string(),
+            recolor_recipe: "pastoral".to_string(),
             trellis_image: String::new(),
             trellis_resolution: "512".to_string(),
             library: LibraryState::new(),
@@ -1102,7 +1102,7 @@ impl SplatApp {
                 egui::ComboBox::from_id_salt("recolor_recipe")
                     .selected_text(self.recolor_recipe.clone())
                     .show_ui(ui, |ui| {
-                        for name in ["ghibli", "cyberpunk", "ova"] {
+                        for name in ["pastoral", "cyberpunk", "ova"] {
                             ui.selectable_value(&mut self.recolor_recipe, name.to_string(), name);
                         }
                     });
@@ -1390,9 +1390,83 @@ impl SplatApp {
             });
     }
 
+    /// Keyboard camera (Craft rule 21): click or Tab to focus the viewport, then
+    /// arrows orbit, +/- zoom and Home resets. Arrows stay with the viewport
+    /// while it has focus; Tab still moves on.
+    fn viewport_keys(&mut self, ui: &egui::Ui, resp: &egui::Response) {
+        if resp.clicked() {
+            resp.request_focus();
+        }
+        if !resp.has_focus() {
+            return;
+        }
+        ui.memory_mut(|m| {
+            m.set_focus_lock_filter(
+                resp.id,
+                egui::EventFilter {
+                    horizontal_arrows: true,
+                    vertical_arrows: true,
+                    ..Default::default()
+                },
+            )
+        });
+        let step = 5.0;
+        let (left, right, up, down, zoom_in, zoom_out, home) = ui.input(|i| {
+            (
+                i.key_pressed(egui::Key::ArrowLeft),
+                i.key_pressed(egui::Key::ArrowRight),
+                i.key_pressed(egui::Key::ArrowUp),
+                i.key_pressed(egui::Key::ArrowDown),
+                i.key_pressed(egui::Key::Plus) || i.key_pressed(egui::Key::Equals),
+                i.key_pressed(egui::Key::Minus),
+                i.key_pressed(egui::Key::Home),
+            )
+        });
+        if left {
+            self.view.yaw_deg -= step;
+        }
+        if right {
+            self.view.yaw_deg += step;
+        }
+        if up {
+            self.view.pitch_deg = (self.view.pitch_deg + step).clamp(-89.0, 89.0);
+        }
+        if down {
+            self.view.pitch_deg = (self.view.pitch_deg - step).clamp(-89.0, 89.0);
+        }
+        if zoom_in {
+            self.view.distance_scale = (self.view.distance_scale / 1.15).clamp(0.05, 20.0);
+        }
+        if zoom_out {
+            self.view.distance_scale = (self.view.distance_scale * 1.15).clamp(0.05, 20.0);
+        }
+        if home {
+            self.view = View::default();
+        }
+    }
+
     fn viewport(&mut self, ui: &mut egui::Ui) {
         let size = ui.available_size().max(egui::vec2(64.0, 64.0));
         let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
+        let loaded = self.loaded.is_some();
+        resp.widget_info(|| {
+            let state = if loaded { "scene loaded" } else { "empty" };
+            let mut info = egui::WidgetInfo::labeled(
+                egui::Role::Canvas,
+                loaded,
+                format!("Splat viewport, {state}"),
+            );
+            info.hint_text = Some("Arrows orbit, plus and minus zoom, Home resets".into());
+            info
+        });
+        if resp.has_focus() {
+            ui.painter().rect_stroke(
+                rect.shrink(1.0),
+                0.0,
+                ui.visuals().selection.stroke,
+                egui::StrokeKind::Inside,
+            );
+        }
         ui.painter().rect_filled(rect, 0.0, egui::Color32::BLACK);
         if self.loaded.is_none() {
             let note = if self.viewport_note.is_empty() {
@@ -1424,6 +1498,7 @@ impl SplatApp {
         if resp.double_clicked() {
             self.view = View::default();
         }
+        self.viewport_keys(ui, &resp);
         let ppp = ui.pixels_per_point();
         let size_px = [
             (rect.width() * ppp).round().max(1.0) as u32,

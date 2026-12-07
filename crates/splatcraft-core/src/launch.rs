@@ -1,65 +1,23 @@
-//! Starting long-lived helper processes (`job-run`, `serve-run`) that outlive
-//! the caller and hold none of its handles.
+//! Starting long-lived helper processes (`job-run`, `serve-run`) and the apps
+//! the user looks at (Blender, Unity, Godot) so that they outlive the caller
+//! and hold none of its handles.
 //!
-//! On Windows a plain `Command::spawn` passes every inheritable handle of the
-//! caller to the child, including the stdout pipe of whoever ran us (an MCP
-//! client, a script capturing output). A long-lived child would keep that
-//! pipe open and the reader would never see end-of-file. Stable Rust has no
-//! safe switch for this (`CommandExt::inherit_handles` is unstable), so the
-//! child is started through `Start-Process`, which uses ShellExecute and does
-//! not pass handles on. Only the short-lived PowerShell holds the pipe, until
-//! it exits. PowerShell itself is created with CREATE_BREAKAWAY_FROM_JOB when
-//! the host allows it, so the helper also survives the host's job object.
+//! On Windows `Command::spawn` passes every inheritable handle of the caller
+//! to the child, including the stdout pipe of whoever ran us (an MCP client,
+//! a script capturing output). A long-lived child would keep that pipe open
+//! and the reader would never see end-of-file. So before starting one, our
+//! own standard handles are made non-inheritable (`winproc`), and the child
+//! gets null stdio. The program is started directly with its arguments as a
+//! list: no PowerShell or other script host (Craft rule 20,
+//! storytold standards/processes.md). The child is created outside the
+//! caller's job object when the host allows it, so it survives the host.
 //!
 //! Helpers started this way have no stdout/stderr: they write their own logs.
-//! `spawn` also starts visible apps (Blender, Unity, Godot) the same way.
 
 use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::error::{Error, Result};
-
-/// Quotes one argument the way `CommandLineToArgvW` and the MSVC runtime read
-/// it back: wrapped in quotes, backslashes doubled before a quote or the end.
-#[cfg(any(windows, test))]
-pub(crate) fn quote_arg(arg: &str) -> String {
-    let mut out = String::with_capacity(arg.len() + 2);
-    out.push('"');
-    let mut backslashes = 0usize;
-    for c in arg.chars() {
-        match c {
-            '\\' => backslashes += 1,
-            '"' => {
-                out.extend(std::iter::repeat_n('\\', backslashes * 2 + 1));
-                out.push('"');
-                backslashes = 0;
-            }
-            other => {
-                out.extend(std::iter::repeat_n('\\', backslashes));
-                out.push(other);
-                backslashes = 0;
-            }
-        }
-    }
-    out.extend(std::iter::repeat_n('\\', backslashes * 2));
-    out.push('"');
-    out
-}
-
-/// One Windows command line from `args`.
-#[cfg(any(windows, test))]
-pub(crate) fn arg_line(args: &[&str]) -> String {
-    args.iter()
-        .map(|a| quote_arg(a))
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-#[cfg(windows)]
-const PS_SCRIPT: &str = "$a = @{ FilePath = $env:SPLATCRAFT_LAUNCH_EXE; \
-     WindowStyle = $env:SPLATCRAFT_LAUNCH_WINDOW; PassThru = $true }; \
-     if ($env:SPLATCRAFT_LAUNCH_ARGS) { $a.ArgumentList = $env:SPLATCRAFT_LAUNCH_ARGS }; \
-     (Start-Process @a).Id";
 
 /// How the started program shows itself.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -75,145 +33,163 @@ pub(crate) fn detached(exe: &Path, args: &[&str]) -> Result<()> {
     spawn(exe, args, &[], Window::Hidden).map(|_| ())
 }
 
-/// Starts `exe args...` detached with extra environment variables; returns its
-/// process id when the platform reports one.
-#[cfg(windows)]
+/// Starts `exe args...` detached with extra environment variables and returns
+/// its process id.
 pub(crate) fn spawn(
     exe: &Path,
     args: &[&str],
     env: &[(&str, &str)],
     window: Window,
 ) -> Result<Option<u32>> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
     let build = |flags: u32| {
-        let mut cmd = Command::new("powershell.exe");
-        cmd.args(["-NoProfile", "-NonInteractive", "-Command", PS_SCRIPT])
-            .env("SPLATCRAFT_LAUNCH_EXE", exe)
-            .env("SPLATCRAFT_LAUNCH_ARGS", arg_line(args))
-            .env(
-                "SPLATCRAFT_LAUNCH_WINDOW",
-                if window == Window::Hidden {
-                    "Hidden"
-                } else {
-                    "Normal"
-                },
-            )
+        let mut cmd = Command::new(exe);
+        cmd.args(args)
             .envs(env.iter().copied())
             .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .creation_flags(flags);
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        set_flags(&mut cmd, flags);
         cmd
     };
+    #[cfg(windows)]
+    crate::winproc::std_handles_not_inherited();
+    let base = base_flags(window);
     // Some hosts forbid leaving their job object; creation then fails and we
     // fall back to staying in it.
-    let out = match build(CREATE_NO_WINDOW | CREATE_BREAKAWAY_FROM_JOB).output() {
-        Ok(o) => o,
-        Err(_) => build(CREATE_NO_WINDOW).output().map_err(|e| {
-            Error::Io(format!(
-                "cannot run powershell to start {}: {e}",
-                exe.display()
-            ))
-        })?,
+    let child = match build(base | BREAKAWAY).spawn() {
+        Ok(c) => c,
+        Err(_) => build(base)
+            .spawn()
+            .map_err(|e| Error::Io(format!("cannot start {}: {e}", exe.display())))?,
     };
-    if !out.status.success() {
-        return Err(Error::Io(format!(
-            "Start-Process failed for {}: {}",
-            exe.display(),
-            String::from_utf8_lossy(&out.stderr).trim()
-        )));
-    }
-    Ok(String::from_utf8_lossy(&out.stdout)
-        .trim()
-        .parse::<u32>()
-        .ok())
+    Ok(Some(child.id()))
 }
 
-/// Unix: the child gets only the descriptors we hand it (std sets
-/// close-on-exec on everything else).
-#[cfg(not(windows))]
-pub(crate) fn spawn(
-    exe: &Path,
-    args: &[&str],
-    env: &[(&str, &str)],
-    _window: Window,
-) -> Result<Option<u32>> {
-    Command::new(exe)
-        .args(args)
-        .envs(env.iter().copied())
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map(|c| Some(c.id()))
-        .map_err(|e| Error::Io(format!("cannot start {}: {e}", exe.display())))
-}
-
-/// True while process `pid` exists and its image name contains `name_hint`
-/// (guards against a reused process id).
 #[cfg(windows)]
-pub(crate) fn alive(pid: u32, name_hint: &str) -> bool {
+const BREAKAWAY: u32 = 0x0100_0000; // CREATE_BREAKAWAY_FROM_JOB
+#[cfg(not(windows))]
+const BREAKAWAY: u32 = 0;
+
+/// Windows creation flags: a hidden helper gets its own invisible console
+/// (CREATE_NO_WINDOW); an app the user sees is detached from ours
+/// (DETACHED_PROCESS) and opens its own windows. Both start a new process
+/// group so a Ctrl+C in the caller's console does not reach them.
+fn base_flags(window: Window) -> u32 {
+    if !cfg!(windows) {
+        return 0;
+    }
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    const DETACHED_PROCESS: u32 = 0x0000_0008;
+    const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+    CREATE_NEW_PROCESS_GROUP
+        | match window {
+            Window::Hidden => CREATE_NO_WINDOW,
+            Window::Normal => DETACHED_PROCESS,
+        }
+}
+
+#[cfg(windows)]
+fn set_flags(cmd: &mut Command, flags: u32) {
     use std::os::windows::process::CommandExt;
-    Command::new("tasklist")
-        .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .creation_flags(0x0800_0000)
-        .output()
-        .is_ok_and(|o| {
-            let s = String::from_utf8_lossy(&o.stdout).to_ascii_lowercase();
-            s.contains(&format!("\"{pid}\"")) && s.contains(&name_hint.to_ascii_lowercase())
-        })
+    cmd.creation_flags(flags);
+}
+
+/// Unix: std sets close-on-exec on every descriptor except the stdio we hand
+/// the child, so nothing of the caller leaks. A new session keeps a terminal
+/// hang-up from reaching the helper.
+#[cfg(unix)]
+fn set_flags(cmd: &mut Command, _flags: u32) {
+    use std::os::unix::process::CommandExt;
+    cmd.process_group(0);
+}
+
+#[cfg(not(any(windows, unix)))]
+fn set_flags(_cmd: &mut Command, _flags: u32) {}
+
+/// Opens a URL such as `steam://rungameid/...` with its registered handler.
+#[cfg(windows)]
+pub(crate) fn open_url(url: &str) -> Result<()> {
+    crate::winproc::shell_open(url).map_err(Error::Io)
+}
+
+#[cfg(not(windows))]
+pub(crate) fn open_url(url: &str) -> Result<()> {
+    Err(Error::Unsupported(format!(
+        "opening '{url}' is only wired up on Windows"
+    )))
+}
+
+/// A process table for one pid or for all; `None` when the platform's
+/// process list cannot be read (then nothing counts as running).
+fn processes(pid: Option<u32>) -> Option<sysinfo::System> {
+    use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+    let mut sys = System::new().ok()?;
+    let kind = ProcessRefreshKind::nothing()
+        .with_exe(UpdateKind::OnlyIfNotSet)
+        .with_cmd(UpdateKind::OnlyIfNotSet);
+    match pid {
+        Some(p) => {
+            let one = [Pid::from_u32(p)];
+            sys.refresh_processes_specifics(ProcessesToUpdate::Some(&one), true, kind);
+        }
+        None => {
+            sys.refresh_processes_specifics(ProcessesToUpdate::All, true, kind);
+        }
+    }
+    Some(sys)
+}
+
+fn mentions(p: &sysinfo::Process, hint: &str) -> bool {
+    let hint = hint.to_ascii_lowercase();
+    let has = |s: &std::ffi::OsStr| s.to_string_lossy().to_ascii_lowercase().contains(&hint);
+    has(p.name()) || p.exe().is_some_and(|e| has(e.as_os_str())) || p.cmd().iter().any(|a| has(a))
+}
+
+/// True while process `pid` exists and its name, path or command line
+/// contains `name_hint` (guards against a reused process id). No helper
+/// program is started to find out.
+pub(crate) fn alive(pid: u32, name_hint: &str) -> bool {
+    processes(Some(pid)).is_some_and(|sys| {
+        sys.process(sysinfo::Pid::from_u32(pid))
+            .is_some_and(|p| mentions(p, name_hint))
+    })
 }
 
 /// True when a process with this image name (e.g. `Resonite.exe`) runs.
-#[cfg(windows)]
 pub(crate) fn image_running(image: &str) -> bool {
-    use std::os::windows::process::CommandExt;
-    Command::new("tasklist")
-        .args(["/FI", &format!("IMAGENAME eq {image}"), "/FO", "CSV", "/NH"])
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .creation_flags(0x0800_0000)
-        .output()
-        .is_ok_and(|o| {
-            String::from_utf8_lossy(&o.stdout)
-                .to_ascii_lowercase()
-                .contains(&format!("\"{}\"", image.to_ascii_lowercase()))
-        })
-}
-
-#[cfg(not(windows))]
-pub(crate) fn image_running(_image: &str) -> bool {
-    false
-}
-
-#[cfg(not(windows))]
-pub(crate) fn alive(pid: u32, name_hint: &str) -> bool {
-    std::fs::read_to_string(format!("/proc/{pid}/cmdline")).is_ok_and(|c| {
-        c.to_ascii_lowercase()
-            .contains(&name_hint.to_ascii_lowercase())
+    let want = image.to_ascii_lowercase();
+    let Some(sys) = processes(None) else {
+        return false;
+    };
+    sys.processes().values().any(|p| {
+        p.name().to_string_lossy().to_ascii_lowercase() == want
+            || p.exe()
+                .and_then(|e| e.file_name())
+                .is_some_and(|f| f.to_string_lossy().to_ascii_lowercase() == want)
     })
 }
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
 
     #[test]
-    fn quoting_round_trips_the_awkward_cases() {
-        assert_eq!(quote_arg("job-run"), r#""job-run""#);
-        assert_eq!(quote_arg(r"D:\a b\jobs\x"), r#""D:\a b\jobs\x""#);
-        // A trailing backslash would otherwise escape the closing quote.
-        assert_eq!(quote_arg(r"D:\data\"), r#""D:\data\\""#);
-        assert_eq!(quote_arg(r#"say "hi""#), r#""say \"hi\"""#);
-        assert_eq!(quote_arg(r#"a\"b"#), r#""a\\\"b""#);
-        assert_eq!(quote_arg(""), r#""""#);
-        assert_eq!(
-            arg_line(&["job-run", "--dir", r"C:\x y\"]),
-            r#""job-run" "--dir" "C:\x y\\""#
-        );
+    fn alive_checks_the_name_as_well_as_the_pid() {
+        let me = std::process::id();
+        let exe = std::env::current_exe().unwrap();
+        let stem = exe.file_stem().unwrap().to_string_lossy().into_owned();
+        assert!(alive(me, &stem));
+        assert!(!alive(me, "no-such-program-name"));
+    }
+
+    #[test]
+    fn a_spawned_helper_runs_and_is_found() {
+        let exe = std::env::current_exe().unwrap();
+        // The test binary itself, asked to list tests, exits quickly.
+        let pid = spawn(&exe, &["--list"], &[], Window::Hidden).unwrap();
+        assert!(pid.is_some_and(|p| p != std::process::id()));
+        let image = exe.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(image_running(&image));
     }
 }

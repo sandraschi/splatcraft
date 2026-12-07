@@ -18,7 +18,27 @@
     "entry_point": "splatcraft-cli.exe",
     "mcp_config": {
       "command": "${__dirname}/splatcraft-cli.exe",
-      "args": ["mcp"]
+      "args": [
+        "mcp",
+        "--automation-read-root",
+        "${user_config.read_root}",
+        "--automation-write-root",
+        "${user_config.write_root}"
+      ]
+    }
+  },
+  "user_config": {
+    "read_root": {
+      "type": "directory",
+      "title": "Folder splatcraft may read",
+      "description": "Splats, photos and videos the agent may open. The write folder is readable too.",
+      "required": true
+    },
+    "write_root": {
+      "type": "directory",
+      "title": "Folder splatcraft may write",
+      "description": "Where converted, edited, rendered and trained files may be written.",
+      "required": true
     }
   },
   "compatibility": {

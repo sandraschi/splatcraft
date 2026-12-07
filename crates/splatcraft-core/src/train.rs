@@ -143,7 +143,7 @@ fn params_from(args: &Value, data: &Path) -> Result<(Params, String, &'static st
             .to_string();
         (Source::Dataset(p), "dataset_to_splat", stem)
     };
-    let output = abs(resolve(str_arg(args, "output")?)?)?;
+    let output = crate::paths::writable(abs(resolve(str_arg(args, "output")?)?)?)?;
     let ext = output
         .extension()
         .and_then(|e| e.to_str())
