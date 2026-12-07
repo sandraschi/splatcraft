@@ -1,7 +1,8 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    splatcraft release: gates, release build, smoke, exes + launcher zip + mcpb bundle, checksums.
+    splatcraft release: gates, release build, smoke, exes + per-user NSIS installer + launcher zip
++ mcpb bundle, checksums.
 
 .DESCRIPTION
     Rust adaptation of the fleet release template. There is no Tauri, no PyInstaller sidecar
@@ -11,6 +12,9 @@
 
 .PARAMETER SkipGates
     Skip fmt, clippy and tests (they must have been run just before).
+
+.PARAMETER SkipInstaller
+Skip the per-user NSIS setup.exe.
 
 .PARAMETER SkipMcpb
     Skip the mcpb bundle.
@@ -25,6 +29,7 @@
 #>
 param(
     [switch]$SkipGates,
+    [switch]$SkipInstaller,
     [switch]$SkipMcpb,
     [switch]$Publish
 )
@@ -110,6 +115,21 @@ foreach ($f in $app, $cli) {
     Copy-Item $f $dst
     Write-Ok "$(Split-Path -Leaf $f): $([math]::Round((Get-Item $dst).Length / 1MB, 1)) MB"
     $assets += $dst
+}
+
+# Per-user NSIS installer (fleet craft template; installs to %LOCALAPPDATA%\Programs, no admin).
+if (-not $SkipInstaller) {
+    $makensis = @('C:\Program Files (x86)\NSIS\makensis.exe', 'C:\Program Files\NSIS\makensis.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $makensis) { Fail 'makensis not found (install NSIS or pass -SkipInstaller)' }
+    $setup = Join-Path $Dist "$RepoName-$Version-setup.exe"
+    $defs = @('/DPRODUCT_NAME=splatcraft', "/DPRODUCT_ID=$RepoName", "/DPRODUCT_VERSION=$Version",
+        "/DAPP_EXE=$(Split-Path -Leaf $app)", "/DCLI_EXE=$(Split-Path -Leaf $cli)",
+        "/DBIN_DIR=$(Split-Path -Parent $app)", "/DSRC_DIR=$RepoRoot", "/DOUT_FILE=$setup",
+        '/DWEB_SITE=https://github.com/sandraschi/splatcraft')
+    & $makensis /V2 @defs (Join-Path $RepoRoot 'installer\craft-installer.nsi'); Need $LASTEXITCODE 'makensis'
+    if (-not (Test-Path $setup)) { Fail "makensis reported success but $setup is missing" }
+    Write-Ok "installer: $(Split-Path -Leaf $setup), $([math]::Round((Get-Item $setup).Length / 1MB, 1)) MB"
+    $assets += $setup
 }
 
 # Launcher-only extra: the craft-launcher discovers apps through
