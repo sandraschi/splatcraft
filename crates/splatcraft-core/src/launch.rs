@@ -21,6 +21,7 @@ use crate::error::{Error, Result};
 
 /// Quotes one argument the way `CommandLineToArgvW` and the MSVC runtime read
 /// it back: wrapped in quotes, backslashes doubled before a quote or the end.
+#[cfg(any(windows, test))]
 pub(crate) fn quote_arg(arg: &str) -> String {
     let mut out = String::with_capacity(arg.len() + 2);
     out.push('"');
@@ -46,6 +47,7 @@ pub(crate) fn quote_arg(arg: &str) -> String {
 }
 
 /// One Windows command line from `args`.
+#[cfg(any(windows, test))]
 pub(crate) fn arg_line(args: &[&str]) -> String {
     args.iter()
         .map(|a| quote_arg(a))
@@ -53,6 +55,7 @@ pub(crate) fn arg_line(args: &[&str]) -> String {
         .join(" ")
 }
 
+#[cfg(windows)]
 const PS_SCRIPT: &str = "$a = @{ FilePath = $env:SPLATCRAFT_LAUNCH_EXE; \
      WindowStyle = $env:SPLATCRAFT_LAUNCH_WINDOW; PassThru = $true }; \
      if ($env:SPLATCRAFT_LAUNCH_ARGS) { $a.ArgumentList = $env:SPLATCRAFT_LAUNCH_ARGS }; \
