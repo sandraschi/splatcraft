@@ -28,15 +28,72 @@ fn open_arg(args: &[String]) -> Option<String> {
     None
 }
 
+fn value_arg(args: &[String], name: &str) -> Option<String> {
+    let eq = format!("{name}=");
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        if a == name {
+            return it.next().filter(|p| !p.is_empty()).cloned();
+        }
+        if let Some(rest) = a.strip_prefix(&eq) {
+            if !rest.is_empty() {
+                return Some(rest.to_string());
+            }
+        }
+    }
+    None
+}
+
+/// `--screenshot PATH [--skin dark|light] [--view YAW,PITCH]`.
+fn shot_arg(args: &[String]) -> Result<Option<app::Shot>, String> {
+    let Some(path) = value_arg(args, "--screenshot") else {
+        return Ok(None);
+    };
+    let light = match value_arg(args, "--skin").as_deref() {
+        None => None,
+        Some("light") => Some(true),
+        Some("dark") => Some(false),
+        Some(other) => return Err(format!("--skin must be dark or light, not '{other}'")),
+    };
+    let view = match value_arg(args, "--view") {
+        None => None,
+        Some(v) => {
+            let parts: Vec<f32> = v
+                .split(',')
+                .map(|p| p.trim().parse::<f32>())
+                .collect::<Result<_, _>>()
+                .map_err(|_| format!("--view wants YAW,PITCH in degrees, got '{v}'"))?;
+            match parts[..] {
+                [yaw, pitch] => Some((yaw, pitch)),
+                _ => return Err(format!("--view wants YAW,PITCH in degrees, got '{v}'")),
+            }
+        }
+    };
+    Ok(Some(app::Shot::new(path.into(), light, view)))
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        eprintln!("usage: splatcraft [--smoke] [--open PATH]");
-        eprintln!("  --smoke      headless checks, exit 0 on success");
-        eprintln!("  --open PATH  load a .ply or .spz into the viewport");
+        eprintln!("usage: splatcraft [--smoke] [--open PATH] [--screenshot PNG [--skin dark|light] [--view YAW,PITCH]]");
+        eprintln!("  --smoke           headless checks, exit 0 on success");
+        eprintln!("  --open PATH       load a .ply or .spz into the viewport");
+        eprintln!(
+            "  --screenshot PNG  open the window, save it as PNG once the scene is drawn, exit"
+        );
+        eprintln!("  --skin dark|light skin for this run only (not saved)");
+        eprintln!("  --view YAW,PITCH  camera in degrees for this run");
         return;
     }
     let open = open_arg(&args);
+    let shot = match shot_arg(&args) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("[splatcraft] {e}");
+            std::process::exit(2);
+        }
+    };
+    let shot_done = shot.as_ref().map(app::Shot::outcome);
     if args.iter().any(|a| a == "--smoke") {
         match app::run_smoke_checks() {
             Ok(lines) => {
@@ -72,12 +129,29 @@ fn main() {
         options,
         Box::new(
             move |cc| -> Result<Box<dyn eframe::App>, Box<dyn std::error::Error + Send + Sync>> {
-                Ok(Box::new(app::SplatApp::new(cc, open_path.clone())))
+                Ok(Box::new(app::SplatApp::new(
+                    cc,
+                    open_path.clone(),
+                    shot.clone(),
+                )))
             },
         ),
     );
     if let Err(e) = run {
         eprintln!("[splatcraft] failed to start: {e}");
         std::process::exit(1);
+    }
+    if let Some(done) = shot_done {
+        match done.lock().ok().and_then(|g| g.clone()) {
+            Some(Ok(msg)) => println!("{msg}"),
+            Some(Err(e)) => {
+                eprintln!("[splatcraft] screenshot failed: {e}");
+                std::process::exit(1);
+            }
+            None => {
+                eprintln!("[splatcraft] screenshot failed: the window closed first");
+                std::process::exit(1);
+            }
+        }
     }
 }

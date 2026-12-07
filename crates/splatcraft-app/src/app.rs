@@ -77,6 +77,8 @@ pub struct SplatApp {
     loaded: Option<usize>,
     /// Set when `--open` supplied a path. Cleared after the first upload attempt.
     pending_open: bool,
+    /// `--screenshot` run in progress.
+    shot: Option<Shot>,
     viewport_note: String,
     last_inspect: Option<Value>,
     // Edit pipeline builder.
@@ -162,6 +164,7 @@ impl Default for SplatApp {
             view: View::default(),
             loaded: None,
             pending_open: false,
+            shot: None,
             viewport_note: String::new(),
             last_inspect: None,
             crop_min: [-3.0, -3.0, -3.0],
@@ -207,17 +210,77 @@ impl Default for SplatApp {
     }
 }
 
+/// Result of a `--screenshot` run: a message, or why it failed.
+pub type ShotOutcome = std::sync::Arc<std::sync::Mutex<Option<Result<String, String>>>>;
+
+/// `--screenshot`: draw the window, save it as PNG, close. Evidence for docs,
+/// taken from the real window (viewport included), not a test harness.
+#[derive(Clone)]
+pub struct Shot {
+    path: std::path::PathBuf,
+    light: Option<bool>,
+    view: Option<(f32, f32)>,
+    frames: u32,
+    requested: bool,
+    outcome: ShotOutcome,
+}
+
+impl Shot {
+    pub fn new(path: std::path::PathBuf, light: Option<bool>, view: Option<(f32, f32)>) -> Self {
+        Self {
+            path,
+            light,
+            view,
+            frames: 0,
+            requested: false,
+            outcome: ShotOutcome::default(),
+        }
+    }
+
+    pub fn outcome(&self) -> ShotOutcome {
+        self.outcome.clone()
+    }
+}
+
+fn save_shot(path: &std::path::Path, image: &egui::ColorImage) -> Result<String, String> {
+    let [w, h] = image.size;
+    let rgba: Vec<u8> = image.pixels.iter().flat_map(|c| c.to_array()).collect();
+    let img = splat_view::Image {
+        width: u32::try_from(w).map_err(|e| e.to_string())?,
+        height: u32::try_from(h).map_err(|e| e.to_string())?,
+        rgba,
+    };
+    let png = img.to_png().map_err(|e| e.to_string())?;
+    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(path, png).map_err(|e| e.to_string())?;
+    Ok(format!("screenshot: {} ({w}x{h})", path.display()))
+}
+
 impl SplatApp {
-    pub fn new(cc: &eframe::CreationContext<'_>, open: Option<String>) -> Self {
+    pub fn new(cc: &eframe::CreationContext<'_>, open: Option<String>, shot: Option<Shot>) -> Self {
         apply_text_scale(&cc.egui_ctx);
         let mut app = Self {
             skin: SkinState::load("splatcraft"),
             ..Self::default()
         };
+        if let Some(light) = shot.as_ref().and_then(|s| s.light) {
+            // A fresh state has no app folder, so this choice is not saved.
+            let mut s = SkinState::default();
+            s.select(if light {
+                SkinId::DaylightStudio
+            } else {
+                SkinId::BattleConsole
+            });
+            s.animate_backdrop = false;
+            app.skin = s;
+        }
         app.skin.apply_to_ctx(&cc.egui_ctx);
-        if onboard::wizard_due() {
+        if shot.is_none() && onboard::wizard_due() {
             app.wizard.start();
         }
+        app.shot = shot;
         if let Some(path) = open.filter(|p| !p.is_empty()) {
             app.path = path;
             app.pending_open = true;
@@ -1390,6 +1453,45 @@ impl SplatApp {
             });
     }
 
+    /// Drives a `--screenshot` run: once the scene (if any) is loaded, let a
+    /// few frames settle, ask for the window image, save it, close.
+    fn step_shot(&mut self, ctx: &egui::Context) {
+        let pending_open = self.pending_open;
+        let Some(shot) = self.shot.as_mut() else {
+            return;
+        };
+        ctx.request_repaint();
+        if pending_open {
+            return;
+        }
+        if let Ok(g) = shot.outcome.lock() {
+            if g.is_some() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                return;
+            }
+        }
+        shot.frames += 1;
+        if shot.frames == 2 {
+            if let Some((yaw, pitch)) = shot.view {
+                self.view.yaw_deg = yaw;
+                self.view.pitch_deg = pitch.clamp(-89.0, 89.0);
+            }
+        }
+        if shot.frames >= 30 && !shot.requested {
+            shot.requested = true;
+            let path = shot.path.clone();
+            let outcome = shot.outcome.clone();
+            let ctx2 = ctx.clone();
+            ctx.request_screenshot(move |image| {
+                let r = save_shot(&path, &image);
+                if let Ok(mut g) = outcome.lock() {
+                    *g = Some(r);
+                }
+                ctx2.request_repaint();
+            });
+        }
+    }
+
     /// Keyboard camera (Craft rule 21): click or Tab to focus the viewport, then
     /// arrows orbit, +/- zoom and Home resets. Arrows stay with the viewport
     /// while it has focus; Tab still moves on.
@@ -1733,6 +1835,7 @@ impl eframe::App for SplatApp {
             self.pending_open = false;
             self.load_scene(frame);
         }
+        self.step_shot(ui.ctx());
         handle_zoom(ui.ctx());
         // Skin colours every frame, as devcraft does (cheap: one set_visuals),
         // and the same palette as suite tokens for craft-biz-ui widgets (kanban).
@@ -1854,7 +1957,7 @@ impl eframe::App for SplatApp {
             if self.show_viewport {
                 if let Some(n) = self.loaded {
                     ui.label(format!(
-                        "{n} splats | drag: orbit, wheel: zoom, double-click: reset"
+                        "{n} splats | drag or arrows: orbit, wheel or +/-: zoom, double-click or Home: reset"
                     ));
                 }
                 self.viewport(ui);
