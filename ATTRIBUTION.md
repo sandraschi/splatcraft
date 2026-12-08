@@ -28,3 +28,10 @@ sounds, fonts or other assets. Rust crate licences are checked by `cargo xtask d
 splatcraft starts these only when the user has installed them; none is shipped:
 ffmpeg, COLMAP, GLOMAP, Brush, Apple ml-sharp, TRELLIS.2, Blender, Unity, Godot, Overte,
 Resonite (through XRCraft). Their licences apply to those programs, not to splatcraft.
+
+## Release documentation assets
+
+- `docs/booklet/cover_preview.png` -- Owner's manual generated from this repository's own Markdown docs and screenshots with Storytold DesignCraft (`designcraft-cli`) by Sandra Schipal (`MIT OR Apache-2.0`).
+- `docs/booklet/splatcraft-manual-v0.2.0.designcraft` -- Owner's manual generated from this repository's own Markdown docs and screenshots with Storytold DesignCraft (`designcraft-cli`) by Sandra Schipal (`MIT OR Apache-2.0`).
+- `docs/booklet/splatcraft-manual-v0.2.0.epub` -- Owner's manual generated from this repository's own Markdown docs and screenshots with Storytold DesignCraft (`designcraft-cli`) by Sandra Schipal (`MIT OR Apache-2.0`).
+- `docs/booklet/splatcraft-manual-v0.2.0.pdf` -- Owner's manual generated from this repository's own Markdown docs and screenshots with Storytold DesignCraft (`designcraft-cli`) by Sandra Schipal (`MIT OR Apache-2.0`).
