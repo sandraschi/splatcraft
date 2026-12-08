@@ -257,7 +257,7 @@ Phase 8c - Media sources
 - [x] Paintings (2026-12-06): `paintings` op (list by artist, generate with
       'Painting: {title} by {artist}.'), delegating to `worlds generate kind=image`. Live on the
       real collection (92 artists): list and a dry-run generate, nothing spent.
-- [ ] App panels for Plex and Paintings (the ops work from CLI and MCP).
+- [x] App panels for Plex and Paintings (2026-12-08): `panels/media.rs` (`View > Media Sources (Plex & Paintings)`), browsing paintings by artist and Plex libraries/items, cutting clips, and dry-run-by-default generation with auto-disarming spend toggles.
 - [x] Reviewed worldlabs-mcp `/scenes`, `/scenes/bake`, `/default-agent`, `/narration`,
       `/tts`: all feed its Spark web viewer (placed objects, a default agent GLB, spoken
       notifications). They depend on the viewport question in 8b. `/adb/devices`: dropped (lists

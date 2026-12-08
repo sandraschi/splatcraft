@@ -40,6 +40,7 @@ struct UndoEntry {
 use crate::help::HelpBrowser;
 use crate::panels::board::{BoardAction, BoardState};
 use crate::panels::library::{self, LibraryState};
+use crate::panels::media::{self, MediaPanelState, MediaUiEvent};
 use crate::panels::new_splat::{self, NewSplatChoice};
 use crate::panels::onboarding::{self as onboard, Diagnostics, Wizard, WizardAction};
 use crate::panels::worlds::{self, WorldsPanelState, WorldsUiEvent};
@@ -72,6 +73,7 @@ pub struct SplatApp {
     show_train: bool,
     show_worlds: bool,
     show_library: bool,
+    show_media: bool,
     // Viewport.
     view: View,
     loaded: Option<usize>,
@@ -113,6 +115,7 @@ pub struct SplatApp {
     // Unified Library & Worlds panels.
     library: LibraryState,
     worlds: WorldsPanelState,
+    media: MediaPanelState,
     credit_chip_label: String,
     credit_chip_rx: Option<std::sync::mpsc::Receiver<String>>,
     // Train panel.
@@ -161,6 +164,7 @@ impl Default for SplatApp {
             show_train: true,
             show_worlds: true,
             show_library: true,
+            show_media: false,
             view: View::default(),
             loaded: None,
             pending_open: false,
@@ -194,6 +198,7 @@ impl Default for SplatApp {
             trellis_resolution: "512".to_string(),
             library: LibraryState::new(),
             worlds: WorldsPanelState::default(),
+            media: MediaPanelState::default(),
             credit_chip_label: "Marble: check credits".to_string(),
             credit_chip_rx: None,
             train_action: "plan".to_string(),
@@ -892,6 +897,7 @@ impl SplatApp {
                     ui.checkbox(&mut self.show_train, "Training Jobs Panel");
                     ui.checkbox(&mut self.show_worlds, "Marble Worlds Panel");
                     ui.checkbox(&mut self.show_library, "Unified Library Panel");
+                    ui.checkbox(&mut self.show_media, "Media Sources (Plex & Paintings)");
                     if ui.selectable_label(self.board.open, "Work Board").clicked() {
                         self.board.toggle();
                         ui.close();
@@ -1031,6 +1037,7 @@ impl SplatApp {
                         self.show_train = true;
                         self.show_worlds = true;
                         self.show_library = true;
+                        self.show_media = false;
                         self.status_text = "Window: layout reset".to_string();
                         ui.close();
                     }
@@ -1433,6 +1440,28 @@ impl SplatApp {
                                 "gallery_fetch",
                                 json!({"action": "gallery_fetch", "url": url, "name": name}),
                             );
+                        }
+                    });
+                }
+                if self.show_media {
+                    card_frame(ui, |ui| {
+                        if let MediaUiEvent::Dispatch { op, args } =
+                            media::show(ui, &mut self.media)
+                        {
+                            self.push_undo(op);
+                            match dispatch(op, &args) {
+                                Ok(v) => {
+                                    self.media.ingest_result(op, &v);
+                                    if v["dry_run"] == false {
+                                        self.refresh_credit_chip();
+                                    }
+                                    self.set_result(op, v);
+                                }
+                                Err(e) => {
+                                    self.media.disarm();
+                                    self.set_error(op, e);
+                                }
+                            }
                         }
                     });
                 }
