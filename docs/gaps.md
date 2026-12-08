@@ -66,3 +66,21 @@ only with a separately installed program).
 | Screen reader names on the viewport | partial | The viewport reports a role and label since 2026-12-07; panels use egui's built-in widget names. Not checked with a screen reader. |
 | Real app screenshots | done | `docs/images/app-dark.png`, `app-light.png` (`splatcraft --screenshot`). |
 | LLM chat | missing | Settings has the LLM tab; the chat layer waits on the owner's choice (Tier 9). |
+
+## Meshes for making real objects (added 2026-12-08)
+
+Found while planning object reversing in ReverseCraft ("reverse this figurine", "reverse this
+broken table leg": photos to a mesh to a 3D printer or a CNC machine). Background:
+mcp-central-docs `projects/REVERSECRAFT_BUILD_PLAN_2026-12-08.md`, sections 9 and 11.6. Checked
+by reading the README and searching the source on the date above, not by running each command.
+To be filled later; no particular model is needed for this work.
+
+| Area | Status | Detail |
+|---|---|---|
+| Surface mesh from a trained splat | missing | `mesh` writes a box collider from the splat's positions: a bounding box, not a surface. A splat trained from turntable photos has seen every side, but nothing turns it into a surface. This is the main gap. |
+| Printable output (STL, 3MF) | missing | Mesh output is GLB only. No STL or 3MF export, and no GLB to STL conversion. |
+| Watertight check and repair | missing | Nothing checks that a mesh is closed and manifold (no holes, no flipped faces) before it goes to a slicer. |
+| Real-world scale | missing | Nothing sets or records absolute size. A mesh from photos has no millimetres unless a ruler or marker in the shot is used to scale it, or the person types one known dimension. |
+| Measured versus generated meshes | missing | `trellis` makes a textured GLB from one photo, so the sides the photo did not show are invented by the model. Good for a look-alike, wrong for a part that has to fit. Nothing in the output or its metadata says which kind a mesh is. |
+| World Labs collider mesh | partial | `fetch` downloads Marble's collider. It is coarse, made for collision, and comes from a generated scene, not an object scan. Not a route to a printable part. |
+| Profile of a turned part | missing | No way to get the outline curve of a rotational object (a table leg, a knob) from a silhouette photo as DXF or SVG. Possibly out of scope for SplatCraft; listed so the decision is made on purpose. |
