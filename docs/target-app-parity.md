@@ -18,7 +18,7 @@ measured parity report. `docs/gaps.md` has the detail per area.
 
 | Step | Target workflow | SplatCraft | Status |
 |---|---|---|---|
-| Load | Drag in PLY, compressed PLY, SPZ, `.splat`, `.sog` | PLY, SPZ v2/v3 natively; others via `splat-transform` | partial |
+| Load | Drag in PLY, compressed PLY, SPZ, `.splat`, `.sog` | PLY, SPZ v2/v3/v4 natively; others via `splat-transform` | partial |
 | Inspect | Splat count, bounds | `inspect`: count, bounds, SH degree, opacity and scale ranges, non-finite count | done |
 | View | Orbit, pan, fly, focus | Orbit, zoom, reset, keyboard orbit | partial |
 | Select | Brush, lasso, box, sphere selection | none | missing |
@@ -45,8 +45,8 @@ measured parity report. `docs/gaps.md` has the detail per area.
 | Format | Read | Write | How |
 |---|---|---|---|
 | 3DGS PLY (binary LE, SH 0 to 3) | yes | yes | own codec |
-| SPZ v2, v3 | yes | v3 | own codec |
-| SPZ v1, v4 | via tool | via tool | `splat-transform` |
+| SPZ v2, v3, v4 | yes | v3 (default), v4 | own codec |
+| SPZ v1 | via tool | via tool | `splat-transform` |
 | `.splat`, `.ksplat`, `.sog`, splat GLB | via tool | via tool | `splat-transform` |
 | Compressed PLY | no | no | - |
 | glTF/GLB mesh (collider) | yes (export) | yes | `gltf` crate |

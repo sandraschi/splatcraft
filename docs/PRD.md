@@ -19,8 +19,9 @@ generate, and train splats without moving secrets through the LLM context.
 
 ## 2. What works today (nothing else is claimed)
 
-- Binary PLY read/write (3DGS layout, SH degree 0-3); SPZ v2/v3 read, v3
-  write; SPZ v4 (zstd) refused with a clear error.
+- Binary PLY read/write (3DGS layout, SH degree 0-3); SPZ v2/v3/v4 read,
+  v3 write by default and v4 write via spz_version 4. SH degree 4 returns
+  a clear unsupported error.
 - `inspect`, `convert` (atomic write, no overwrite unless asked),
   `engine_status` (env, PATH, tools dir; nothing executed).
 - `edit`: crop, prune, transform (translate, uniform scale, axis-angle

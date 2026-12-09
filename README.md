@@ -31,7 +31,7 @@ and Brush, which are not bundled.
 nothing else is claimed:
 
 - Read and write binary PLY (3DGS layout, SH degree 0 to 3).
-- Read SPZ v2 and v3, write SPZ v3. SPZ v4 (zstd) is rejected with a clear error.
+- Read SPZ v2, v3 and v4, write SPZ v3 (default) or v4 (zstd, via spz_version 4). SH degree 4 returns a clear unsupported error.
 - `inspect`: count, bounding box, SH degree, opacity and scale stats, non-finite count.
 - `convert`: PLY <-> SPZ, atomic write, no overwrite unless asked.
 - `engine_status`: honest up/down for brush, ns-train, colmap, ffmpeg, splat-transform, bunx.

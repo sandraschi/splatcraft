@@ -215,7 +215,7 @@
 <p>nothing else is claimed:</p>
 <ul>
 <li>Read and write binary PLY (3DGS layout, SH degree 0 to 3).</li>
-<li>Read SPZ v2 and v3, write SPZ v3. SPZ v4 (zstd) is rejected with a clear error.</li>
+<li>Read SPZ v2, v3 and v4, write SPZ v3 (default) or v4 (zstd, via spz_version 4).</li>
 <li><code>inspect</code>: count, bounding box, SH degree, opacity and scale stats, non-finite count.</li>
 <li><code>convert</code>: PLY &lt;-&gt; SPZ, atomic write, no overwrite unless asked.</li>
 <li><code>engine_status</code>: honest up/down for brush, ns-train, colmap, ffmpeg, splat-transform, bunx.</li>
@@ -366,9 +366,9 @@ cargo run -p splatcraft --bin splatcraft  # desktop host
 <p>generate, and train splats without moving secrets through the LLM context.</p>
 <h2 class="section-title">2. What works today (nothing else is claimed)</h2>
 <ul>
-<li>Binary PLY read/write (3DGS layout, SH degree 0-3); SPZ v2/v3 read, v3</li>
+<li>Binary PLY read/write (3DGS layout, SH degree 0-3); SPZ v2/v3/v4 read, v3</li>
 </ul>
-<p>write; SPZ v4 (zstd) refused with a clear error.</p>
+<p>write by default and v4 write via spz_version 4.</p>
 <ul>
 <li><code>inspect</code>, <code>convert</code> (atomic write, no overwrite unless asked),</li>
 </ul>

@@ -11,7 +11,7 @@ only with a separately installed program).
 | Area | Status | Detail |
 |---|---|---|
 | PLY | done | Binary little-endian 3DGS PLY, SH degree 0 to 3, read and write. ASCII and big-endian PLY return `unsupported`. |
-| SPZ | partial | Versions 2 and 3 read, version 3 written. v1 and v4 (zstd) return `unsupported` unless splat-transform is installed. |
+| SPZ | partial | Versions 2, 3 and 4 read; version 3 written by default, version 4 (zstd) via spz_version 4. SH degree 4 returns `unsupported`. v1 goes through splat-transform. |
 | `.splat`, `.ksplat`, `.sog`, splat GLB | external | Converted through PlayCanvas `splat-transform` (or `bunx`), not by our own codec. |
 | Compressed PLY (quantised chunks) | missing | Not recognised; falls through to the PLY reader's property check. |
 | Very large scenes | partial | The viewport uses the adapter's real limits. No level of detail or streaming: a scene that does not fit in GPU memory fails to load. |

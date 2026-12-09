@@ -1,6 +1,6 @@
 # SplatCraft Help & Operator Guide
 
-Pure-Rust Gaussian splat toolkit (`PLY`, `SPZ v2/v3`), edit pipeline, headless & live `wgpu` 3DGS renderer, World Labs Marble client with hard spend cap, detached video-to-splat training supervisor (`ffmpeg` -> `COLMAP` -> `Brush`), and TRELLIS.2 sidecar planner.
+Pure-Rust Gaussian splat toolkit (`PLY`, `SPZ v2/v3/v4`), edit pipeline, headless & live `wgpu` 3DGS renderer, World Labs Marble client with hard spend cap, detached video-to-splat training supervisor (`ffmpeg` -> `COLMAP` -> `Brush`), and TRELLIS.2 sidecar planner.
 
 ## Help topics
 

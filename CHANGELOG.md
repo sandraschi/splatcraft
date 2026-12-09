@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- feat(spz): read and write SPZ v4 (zstd container) with the pure-Rust ruzstd
+  crate; v3 stays the default write version (`convert` takes spz_version 3|4,
+  CLI `--spz-version`). SH degree 4 and exotic coordinate systems return a
+  clear unsupported error instead of misreading. Verified against the
+  nianticlabs/spz C++ reference and its sample scenes, plus the `splats`
+  0.1.1 crate in both directions.
+
 ## 0.2.0 - 2026-12-08
 
 Changes since v0.1.0 (commit subjects, newest first):
