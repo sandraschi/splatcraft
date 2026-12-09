@@ -53,9 +53,18 @@ pub(crate) fn load(path: &Path) -> Result<(Splats, Format, u64)> {
 }
 
 pub(crate) fn save(path: &Path, s: &Splats, fmt: Format) -> Result<u64> {
+    save_with_version(path, s, fmt, splat_formats::spz::SpzVersion::V3)
+}
+
+pub(crate) fn save_with_version(
+    path: &Path,
+    s: &Splats,
+    fmt: Format,
+    spz_version: splat_formats::spz::SpzVersion,
+) -> Result<u64> {
     let bytes = match fmt {
         Format::Ply => ply::write(s)?,
-        Format::Spz => spz::write(s)?,
+        Format::Spz => spz::write_version(s, spz_version)?,
     };
     if let Some(dir) = path.parent() {
         if !dir.as_os_str().is_empty() {
@@ -80,7 +89,7 @@ pub fn status() -> Value {
         "name": "splatcraft",
         "version": crate::VERSION,
         "ops": crate::OPS,
-        "formats": {"read": ["ply", "spz (v2, v3)"], "write": ["ply", "spz (v3)"]},
+        "formats": {"read": ["ply", "spz (v2, v3, v4)"], "write": ["ply", "spz (v3, v4)"]},
         "root": std::env::var("SPLATCRAFT_ROOT").ok(),
         "automation_roots": crate::paths::automation_roots()
             .map(|(read, write)| json!({"read": read, "write": write})),
@@ -145,7 +154,7 @@ fn convert_via_splat_transform(input: &Path, output: &Path, overwrite: bool) -> 
         (bunx, vec!["@playcanvas/splat-transform".to_string()])
     } else {
         return Err(Error::Unsupported(
-                "extended formats (.sog, .splat, .ksplat, .glb, SPZ v4) require \
+                "extended formats (.sog, .splat, .ksplat, .glb) require \
                  splat-transform or bunx on PATH (set SPLATCRAFT_SPLAT_TRANSFORM or SPLATCRAFT_BUNX)"
                     .into(),
             ));
@@ -203,20 +212,27 @@ pub fn convert(args: &Value) -> Result<Value> {
     }
     let in_ext = ext_lower(&input);
     let out_ext = ext_lower(&output);
-    let is_spz_v4 = in_ext.as_deref() == Some("spz")
-        && std::fs::read(&input).is_ok_and(|b| b.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]));
-    if is_spz_v4
-        || is_extended_splat_ext(in_ext.as_deref())
-        || is_extended_splat_ext(out_ext.as_deref())
-    {
+    if is_extended_splat_ext(in_ext.as_deref()) || is_extended_splat_ext(out_ext.as_deref()) {
         return convert_via_splat_transform(&input, &output, overwrite);
     }
     let out_fmt = format_of(&output)?;
+    let spz_version = match args.get("spz_version").and_then(Value::as_u64) {
+        None | Some(3) => splat_formats::spz::SpzVersion::V3,
+        Some(4) => splat_formats::spz::SpzVersion::V4,
+        Some(other) => {
+            return Err(Error::Invalid(format!(
+                "spz_version must be 3 or 4 (got {other})"
+            )));
+        }
+    };
     let (s, in_fmt, in_bytes) = load(&input)?;
-    let out_bytes = save(&output, &s, out_fmt)?;
+    let out_bytes = save_with_version(&output, &s, out_fmt, spz_version)?;
     let mut notes = Vec::new();
     if out_fmt == Format::Spz {
         notes.push("SPZ is lossy (8-bit colour, quantised scale, 24-bit positions)");
+        if spz_version == splat_formats::spz::SpzVersion::V4 {
+            notes.push("SPZ v4 (zstd container)");
+        }
     }
     Ok(json!({
         "success": true,

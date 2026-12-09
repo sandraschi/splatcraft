@@ -140,7 +140,7 @@ Check alignment with an off-centre splat: a centred one hides a flipped axis.
 - Errors are `{success:false,error,error_type}`. No silent fallbacks.
 - String args capped at 4096 chars. If `SPLATCRAFT_ROOT` is set, paths must stay inside it.
 - Hostile input: validate sizes against real byte length before allocating.
-- No stubs presented as features. Unsupported formats return `unsupported` (SPZ v4 does today).
+- No stubs presented as features. Unsupported formats return `unsupported` (SPZ SH degree 4 does today).
 - No mocks that hide missing behaviour. `synth` data is labelled synthetic.
 - Secrets: never read, print, log, store or ask for an API key value. No MCP tool, chat tool or `dispatch` op may expose secrets; only the owner writes them, by typing into `splatcraft-cli secret set|delete` or the masked key field in the app's Settings window (owner's decision 2026-12-02, see docs/SECRETS_STANDARD.md rule 3). Do not remove that Settings field. If a key is needed, tell the owner to use Settings > World Labs or run `splatcraft-cli secret set worlds`.
 - Asset server (`serve`, owner's decision 2026-12-04): the one listening socket in splatcraft.

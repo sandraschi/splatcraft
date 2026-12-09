@@ -21,13 +21,14 @@ pub fn tools_list() -> Value {
         },
         {
             "name": "splat_convert",
-            "description": "Convert between .ply and .spz (SPZ v3 output; v2/v3 input). SPZ is lossy. Refuses to overwrite unless overwrite=true.",
+            "description": "Convert between .ply and .spz (SPZ v3 output by default, v4 with spz_version 4; v2/v3/v4 input). SPZ is lossy. Refuses to overwrite unless overwrite=true.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "input": {"type": "string"},
                     "output": {"type": "string"},
-                    "overwrite": {"type": "boolean", "default": false}
+                    "overwrite": {"type": "boolean", "default": false},
+                    "spz_version": {"type": "integer", "enum": [3, 4], "default": 3}
                 },
                 "required": ["input", "output"]
             }

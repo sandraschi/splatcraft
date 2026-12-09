@@ -54,6 +54,9 @@ enum Cmd {
         output: String,
         #[arg(long)]
         overwrite: bool,
+        /// SPZ output version (3 default, 4 for the zstd container).
+        #[arg(long, default_value_t = 3)]
+        spz_version: u8,
     },
     /// Edit with a JSON step list, e.g. '[{"op":"crop","min":[-1,-1,-1],"max":[1,1,1]}]'.
     Edit {
@@ -413,9 +416,10 @@ fn main() {
             input,
             output,
             overwrite,
+            spz_version,
         } => run(
             "convert",
-            json!({"input": input, "output": output, "overwrite": overwrite}),
+            json!({"input": input, "output": output, "overwrite": overwrite, "spz_version": spz_version}),
         ),
         Cmd::Edit {
             input,

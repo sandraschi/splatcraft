@@ -248,7 +248,11 @@ mod tests {
         );
         f.bytes.borrow_mut().insert(
             "https://cdn.test/full.spz".into(),
-            vec![0x28, 0xb5, 0x2f, 0xfd, 1, 2, 3],
+            vec![
+                0x4e, 0x47, 0x53, 0x50, 0x04, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x04, 0x0c,
+                0x00, 0x06, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x00, 0x00, 0x00, 0x00,
+            ],
         );
         let urls = extract(&world());
         let r = fetch(
@@ -265,7 +269,7 @@ mod tests {
         assert_eq!(r[0]["splats"], 120);
         assert_eq!(r[1]["status"], "missing");
         assert_eq!(r[2]["validated"], false);
-        assert!(r[2]["note"].as_str().unwrap().contains("v4"));
+        assert!(r[2]["note"].as_str().unwrap().contains("degree 4"));
         assert!(d.path().join("w1_100k.spz").exists());
         // Second run does not overwrite.
         let again = fetch(&f, &urls, &[Which::Splat100k], d.path(), "w1", false).unwrap();
