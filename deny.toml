@@ -15,6 +15,11 @@ ignore = [
     # requires it for calendar dates and craft-libs depends on it. Revisit when the standard
     # names a successor.
     { id = "RUSTSEC-2026-0543", reason = "chrono is mandated by craft-contrib app-agents rule 12" },
+    # ruzstd 0.8.3 has a decompression-bomb advisory (RUSTSEC-2026-0344, fixed in 0.9.1).
+    # It is reachable only through the splats 0.1.1 dev-dependency used by cross-check tests;
+    # the runtime decoder is ruzstd 0.9.1, and the v4 reader caps every stream against the
+    # real byte length before allocating.
+    { id = "RUSTSEC-2026-0344", reason = "only via splats dev-dep tests; runtime uses fixed ruzstd 0.9.1 with pre-allocation caps" },
 ]
 
 [licenses]
