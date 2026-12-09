@@ -1,8 +1,8 @@
 //! Gaussian splat file formats for splatcraft.
 //!
 //! * [`ply`]: binary little-endian 3DGS PLY, read and write.
-//! * [`spz`]: Niantic SPZ v2/v3 (gzip), read; v3 write. v1 and v4 (zstd) are
-//!   rejected with a clear error, never guessed at.
+//! * [`spz`]: Niantic SPZ v2/v3 (gzip) and v4 (zstd) read; v3 write by default,
+//!   v4 write via `SpzVersion::V4`. SH degree 4 is rejected with a clear error.
 //! * [`stats`]: honest summary numbers for a splat set.
 //! * [`synth`]: deterministic synthetic splats for tests and recipes.
 //!
