@@ -1063,7 +1063,7 @@ dependencies = [
 
 [[package]]
 name = "craft-secrets"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "keyring",
 ]
@@ -4717,7 +4717,7 @@ dependencies = [
 
 [[package]]
 name = "splat-formats"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "flate2",
  "ruzstd 0.9.1",
@@ -4726,14 +4726,14 @@ dependencies = [
 
 [[package]]
 name = "splat-ops"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "splat-formats",
 ]
 
 [[package]]
 name = "splat-train"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde_json",
  "splat-formats",
@@ -4742,7 +4742,7 @@ dependencies = [
 
 [[package]]
 name = "splat-view"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "png 0.17.16",
  "pollster 0.4.0",
@@ -4753,7 +4753,7 @@ dependencies = [
 
 [[package]]
 name = "splat-worlds"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "reqwest",
  "serde_json",
@@ -4763,7 +4763,7 @@ dependencies = [
 
 [[package]]
 name = "splatcraft"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "craft-biz-ui",
  "eframe",
@@ -4777,7 +4777,7 @@ dependencies = [
 
 [[package]]
 name = "splatcraft-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "craft-secrets",
  "gltf",
@@ -4797,7 +4797,7 @@ dependencies = [
 
 [[package]]
 name = "splatcraft-mcp"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "clap",
  "rpassword",

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 - 2026-12-12
+
+Changes since v0.2.0 (commit subjects, newest first):
+
+- fix(deny): ignore RUSTSEC-2026-0344 for the splats dev-dep tree
+- docs(spz): v4 read/write instead of v4-rejected
+- feat(spz): wire v4 through convert, CLI, MCP and worlds
+- feat(spz): native v4 (zstd) codec in splat-formats
+
 ## Unreleased
 
 - feat(spz): read and write SPZ v4 (zstd container) with the pure-Rust ruzstd

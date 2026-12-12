@@ -1,3 +1,24 @@
+# SplatCraft v0.3.0
+
+Changes since v0.2.0:
+
+- fix(deny): ignore RUSTSEC-2026-0344 for the splats dev-dep tree
+- docs(spz): v4 read/write instead of v4-rejected
+- feat(spz): wire v4 through convert, CLI, MCP and worlds
+- feat(spz): native v4 (zstd) codec in splat-formats
+
+## Install
+
+Download the per-user `splatcraft-0.3.0-setup.exe` (no admin rights, adds a
+Start Menu entry and an uninstaller) or the plain `.exe` files below.
+`SHA256SUMS.txt` lists the checksums. The owner's manual is attached as PDF
+(print, A5) and EPUB (phone, tablet, e-reader). The exes are unsigned:
+Windows SmartScreen may ask, choose "More info" then "Run anyway".
+
+---
+
+_Previous release notes, kept for reference (full history in CHANGELOG.md):_
+
 # SplatCraft v0.2.0
 
 Changes since v0.1.0:
