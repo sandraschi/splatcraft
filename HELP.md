@@ -50,3 +50,59 @@ The same topics open inside the app with F1 or Help > Help Topics.
 - Core & Codecs: [splatcraft-core](crates/splatcraft-core/README.md) | [splat-formats](crates/splat-formats/README.md) | [splat-ops](crates/splat-ops/README.md) | [craft-secrets](crates/craft-secrets/README.md)
 - Rendering, Training & Worlds: [splat-view](crates/splat-view/README.md) | [splat-train](crates/splat-train/README.md) | [splat-worlds](crates/splat-worlds/README.md)
 - CLI, MCP & Desktop: [splatcraft-mcp](crates/splatcraft-mcp/README.md) | [splatcraft-app](crates/splatcraft-app/README.md)
+
+## 4. Functions
+
+- **Formats**: read and write binary PLY (SH degree 0-3); read SPZ v2, v3 and v4, write v3 (v4 on
+  request).
+- **Inspect and convert** splats, atomically and without overwriting.
+- **Edit**: crop, prune, transform, reduce SH degree; **merge** 2-64 files.
+- **Render** stills headless, and a live 3D viewport in the window.
+- **Train** from video: a planned and supervised ffmpeg, COLMAP and Brush run.
+- **World Labs Marble**: generate worlds behind a spend cap and a ledger.
+- **Studio**: collision mesh, recolor of grey splats, exports and VR hand-offs.
+- **Work Board** and **library** of your splats.
+
+## 5. Usage (GUI, CLI & MCP)
+
+### In the window
+
+Run `splatcraft`, open a `.ply` or `.spz` (Ctrl+O), drag to orbit, scroll to zoom, double-click
+to reset. F1 opens the help topics listed above.
+
+### CLI
+
+```powershell
+splatcraft-cli inspect --path scene.ply
+splatcraft-cli convert --input scene.ply --output scene.spz
+splatcraft-cli engines
+```
+
+### MCP
+
+`splatcraft-cli mcp` serves tools such as `splat_inspect`, `splat_convert`, `splat_edit`,
+`splat_render`, `splat_train` and `splat_worlds`. No MCP tool can read or write secrets.
+
+## 6. Tips & Tricks
+
+- Run `engines` first; it shows which external tools were found without running any.
+- Plan a training run before you start it; the plan shows each step.
+- Reduce SH to degree 0 before you rotate a splat.
+- Set `SPLATCRAFT_TOOLS` when brush, colmap and ffmpeg live outside `PATH`.
+- SPZ is much smaller than PLY for sharing.
+
+## 7. Planned Extensions
+
+Open items in `docs/TIERED_PLAN.md` (as of 2026-12-13):
+
+- The first real local training run (needs an orbit capture).
+- An LLM chat dock with local (Ollama, LM Studio) and cloud providers, a privacy banner for
+  cloud, and the six standard LLM tools over MCP.
+- World Labs prompt helpers with the local model.
+- Placing an avatar and a world TV into a world.
+
+## 8. Other Crafts
+
+- **TextureCraft**: recolor writes a bridge file beside the output for TextureCraft to apply.
+- **democraft-mcp** calls the offline `recipe` command for demos.
+- No other craft exchanges data with SplatCraft (as of 2026-12-13).
