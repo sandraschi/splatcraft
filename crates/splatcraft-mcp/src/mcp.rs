@@ -5,7 +5,27 @@ use std::io::{BufRead, Write};
 use serde_json::{json, Value};
 use splatcraft_core::{dispatch, error_json};
 
+/// Newest MCP revision this server speaks.
 const PROTOCOL: &str = "2026-07-28";
+/// Revisions this server can answer in. On `initialize` the client's requested version is
+/// echoed when listed, else [`PROTOCOL`] (MCP version negotiation, as in devcraft).
+/// Claude Code rejected a fixed 2026-07-28 reply ("protocol version is not supported").
+const SUPPORTED_PROTOCOL_VERSIONS: &[&str] = &[
+    PROTOCOL,
+    "2025-11-25",
+    "2025-06-18",
+    "2025-03-26",
+    "2024-11-05",
+];
+
+fn negotiate_protocol(params: &Value) -> &'static str {
+    let asked = params.get("protocolVersion").and_then(Value::as_str);
+    SUPPORTED_PROTOCOL_VERSIONS
+        .iter()
+        .copied()
+        .find(|v| Some(*v) == asked)
+        .unwrap_or(PROTOCOL)
+}
 
 /// tool name -> (core op, description, input schema)
 pub fn tools_list() -> Value {
@@ -450,7 +470,7 @@ pub fn handle(msg: &Value) -> Option<Value> {
     };
     match method {
         "initialize" => reply(json!({
-            "protocolVersion": PROTOCOL,
+            "protocolVersion": negotiate_protocol(&params),
             "capabilities": {"tools": {}},
             "serverInfo": {"name": "splatcraft", "version": splatcraft_core::VERSION}
         })),
@@ -497,6 +517,15 @@ pub fn run_stdio() {
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
+
+    #[test]
+    fn initialize_echoes_a_supported_client_version() {
+        let p = |v: &str| json!({ "protocolVersion": v });
+        assert_eq!(negotiate_protocol(&p("2024-11-05")), "2024-11-05");
+        assert_eq!(negotiate_protocol(&p("2025-06-18")), "2025-06-18");
+        assert_eq!(negotiate_protocol(&p("1999-01-01")), PROTOCOL);
+        assert_eq!(negotiate_protocol(&Value::Null), PROTOCOL);
+    }
 
     #[test]
     fn initialize_and_list() {
