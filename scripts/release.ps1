@@ -35,6 +35,13 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+# A PowerShell 7 parent hands Windows PowerShell 5.1 its PSModulePath; 5.1 then cannot
+# load Get-FileHash and 20 other built-in commands (BUG-095). Put its own modules first.
+if ($PSVersionTable.PSEdition -eq 'Desktop') {
+    $ownModules = Join-Path $PSHOME 'Modules'
+    if ($env:PSModulePath -notlike "$ownModules*") { $env:PSModulePath = "$ownModules;$env:PSModulePath" }
+}
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $RepoName = Split-Path -Leaf $RepoRoot
 $Dist = Join-Path $RepoRoot 'dist'
