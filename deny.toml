@@ -64,6 +64,9 @@ allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 allow-git = [
     # The owner's shared craft UI crate (craft-biz-ui), pinned by rev in splatcraft-app.
     "https://github.com/sandraschi/craft-biz",
+    # The owner's shared AI crates (craft-ai-core, craft-ai-ui), pulled in by craft-biz-ui
+    # since v0.3.6 for the chat dock.
+    "https://github.com/sandraschi/aicraft",
     "https://github.com/storytold/craft-libs",
     "https://github.com/storytold/egui",
     "https://github.com/storytold/winit",
