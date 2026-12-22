@@ -23,7 +23,16 @@ pub struct Settings {
     /// The first-run wizard was finished (`None`/false: show it at start).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub onboarding_done: Option<bool>,
+    /// Chat dock: keep transcripts on disk (`None`: yes).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat_transcripts: Option<bool>,
+    /// Chat dock: the user's own instructions, added to every prompt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat_instructions: Option<String>,
 }
+
+/// The chat prompt keeps 2 KB for the user's instructions.
+const MAX_CHAT_INSTRUCTIONS: usize = 2_000;
 
 pub fn settings_path() -> Result<PathBuf> {
     Ok(data_dir()?.join("settings.json"))
@@ -156,6 +165,32 @@ pub fn settings_op(args: &Value) -> Result<Value> {
                     })?)
                 };
             }
+            if let Some(v) = args.get("chat_transcripts") {
+                s.chat_transcripts = if v.is_null() {
+                    None
+                } else {
+                    Some(v.as_bool().ok_or_else(|| {
+                        Error::Invalid("chat_transcripts must be true, false or null".into())
+                    })?)
+                };
+            }
+            if let Some(v) = args.get("chat_instructions") {
+                let text = match v {
+                    Value::Null => "",
+                    Value::String(t) => t.trim(),
+                    _ => {
+                        return Err(Error::Invalid(
+                            "chat_instructions must be text or null".into(),
+                        ))
+                    }
+                };
+                if text.len() > MAX_CHAT_INSTRUCTIONS {
+                    return Err(Error::Invalid(format!(
+                        "chat_instructions is longer than {MAX_CHAT_INSTRUCTIONS} bytes"
+                    )));
+                }
+                s.chat_instructions = (!text.is_empty()).then(|| text.to_string());
+            }
             let path = save(&s)?;
             let (cap, cap_source) = effective_marble_cap();
             let (tools, tools_source) = effective_tools_dir();
@@ -223,6 +258,13 @@ mod tests {
         let o = settings_op(&json!({"action": "set", "onboarding_done": null})).unwrap();
         assert!(o["stored"].get("onboarding_done").is_none());
         assert!(settings_op(&json!({"action": "set", "marble_cap": 2_000_000})).is_err());
+        let c = settings_op(&json!({"action": "set", "chat_transcripts": false,
+            "chat_instructions": " Answer in German. "}))
+        .unwrap();
+        assert_eq!(c["stored"]["chat_transcripts"], false);
+        assert_eq!(c["stored"]["chat_instructions"], "Answer in German.");
+        let long = "x".repeat(MAX_CHAT_INSTRUCTIONS + 1);
+        assert!(settings_op(&json!({"action": "set", "chat_instructions": long})).is_err());
         assert!(settings_op(&json!({"action": "bogus"})).is_err());
     }
 

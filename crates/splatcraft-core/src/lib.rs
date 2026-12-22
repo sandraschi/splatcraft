@@ -28,7 +28,9 @@ pub mod secrets;
 pub mod serve;
 pub mod settings;
 pub mod sharp;
+pub mod skills;
 pub mod studio;
+pub mod tools;
 pub mod train;
 pub mod trellis;
 #[cfg(windows)]
