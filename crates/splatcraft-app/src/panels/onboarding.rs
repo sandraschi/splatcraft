@@ -151,7 +151,7 @@ impl Wizard {
                     }
                     3 => {
                         ui.heading("Local LLM (optional)");
-                        ui.label("A chat that runs splatcraft for you is planned; it will use a local model (Ollama or LM Studio) or a cloud key. Agents can already drive splatcraft through its MCP server.");
+                        ui.label("The chat (Ctrl+J) answers questions about your splats and runs splatcraft for you. It uses a local model (Ollama or LM Studio) or a cloud key, picked in Settings > LLM. Agents can also drive splatcraft through its MCP server.");
                         match d["llm"].as_array() {
                             Some(rts) => {
                                 for r in rts {

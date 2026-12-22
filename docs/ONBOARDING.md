@@ -16,8 +16,8 @@ World Labs account; both are optional.
   API. A world costs about 1500 credits. splatcraft never spends without your confirmation
   and stops at its spend cap (default 4500 credits).
 - **Plex** (optional media source): your own Plex server and its token; no cost.
-- **LLM chat**: not built yet. Local models (Ollama, LM Studio) will be free; cloud providers
-  bill you directly.
+- **LLM chat** (optional): local models (Ollama, LM Studio) are free; cloud providers bill
+  you directly.
 
 ## Prerequisites outside this repo
 

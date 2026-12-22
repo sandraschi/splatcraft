@@ -10,6 +10,7 @@
 #![deny(clippy::unimplemented)]
 #![deny(clippy::todo)]
 
+use craft_biz_ui::chat::ChatPanel;
 use craft_biz_ui::skins::{self, SkinId, SkinState};
 use eframe::{egui, egui_wgpu, wgpu};
 use serde_json::{json, Value};
@@ -58,6 +59,8 @@ pub struct SplatApp {
     /// Shared craft skin (craft-biz-ui), saved in %LOCALAPPDATA%\splatcraft\skin.json.
     skin: SkinState,
     settings: SettingsState,
+    /// Shared chat dock (Window > Chat, Ctrl+J).
+    chat: ChatPanel,
     board: BoardState,
     help: HelpBrowser,
     wizard: Wizard,
@@ -150,6 +153,7 @@ impl Default for SplatApp {
                 ..SkinState::default()
             },
             settings: SettingsState::default(),
+            chat: ChatPanel::new(),
             board: BoardState::default(),
             help: HelpBrowser::default(),
             wizard: Wizard::default(),
@@ -264,15 +268,23 @@ fn save_shot(path: &std::path::Path, image: &egui::ColorImage) -> Result<String,
 }
 
 impl SplatApp {
-    pub fn new(cc: &eframe::CreationContext<'_>, open: Option<String>, shot: Option<Shot>) -> Self {
+    pub fn new(
+        cc: &eframe::CreationContext<'_>,
+        open: Option<String>,
+        shot: Option<Shot>,
+        chat: bool,
+    ) -> Self {
         apply_text_scale(&cc.egui_ctx);
         let mut app = Self {
             skin: SkinState::load("splatcraft"),
             ..Self::default()
         };
         if let Some(light) = shot.as_ref().and_then(|s| s.light) {
-            // A fresh state has no app folder, so this choice is not saved.
-            let mut s = SkinState::default();
+            // An empty app name never saves, so this choice is for this run only.
+            let mut s = SkinState {
+                app: String::new(),
+                ..SkinState::default()
+            };
             s.select(if light {
                 SkinId::DaylightStudio
             } else {
@@ -286,6 +298,7 @@ impl SplatApp {
             app.wizard.start();
         }
         app.shot = shot;
+        app.chat.open = chat;
         if let Some(path) = open.filter(|p| !p.is_empty()) {
             app.path = path;
             app.pending_open = true;
@@ -1045,6 +1058,12 @@ impl SplatApp {
                     ui.checkbox(&mut self.show_viewport, "3D Viewport");
                     ui.checkbox(&mut self.show_toolbox, "Job Supervisor Drawer");
                     ui.checkbox(&mut self.show_inspector, "Inspector Dock");
+                    ui.checkbox(&mut self.chat.open, "Chat (Ctrl+J)");
+                    ui.separator();
+                    if ui.button("LLM & Chat Settings...").clicked() {
+                        self.open_settings(SettingsTab::Llm);
+                        ui.close();
+                    }
                 });
                 ui.menu_button("Help", |ui| {
                     if ui.button("Command Palette... (Ctrl+K)").clicked() {
@@ -1727,6 +1746,7 @@ impl SplatApp {
                     ("Ctrl+Shift+S", "Focus output field"),
                     ("Ctrl+E", "Render PNG still"),
                     ("Ctrl+K", "Command palette"),
+                    ("Ctrl+J", "Chat"),
                     ("F1", "This cheat sheet"),
                     ("Ctrl+Z / Ctrl+Y", "Undo / redo path fields"),
                     ("Ctrl+,", "Settings (skins, World Labs key, engines)"),
@@ -1826,6 +1846,30 @@ impl SplatApp {
         }
     }
 
+    /// The chat sits at the right edge, outside the inspector.
+    fn chat_dock(&mut self, ui: &mut egui::Ui) {
+        if !self.chat.open {
+            return;
+        }
+        let mut host = crate::chat::SplatHost {
+            selection: json!({
+                "input_path": self.path,
+                "output_path": self.output,
+                "splats_in_viewport": self.loaded,
+                "camera": {
+                    "yaw_deg": self.view.yaw_deg,
+                    "pitch_deg": self.view.pitch_deg,
+                    "distance_scale": self.view.distance_scale,
+                },
+            }),
+        };
+        (self.chat.save_transcripts, self.chat.user_extra) = self.settings.chat_prefs();
+        self.chat.dock(ui, &mut host);
+        if std::mem::take(&mut self.chat.settings_requested) {
+            self.open_settings(SettingsTab::Llm);
+        }
+    }
+
     /// Opens the Settings window on `tab` (Ctrl+, opens General).
     fn open_settings(&mut self, tab: SettingsTab) {
         self.settings.open_at(tab);
@@ -1910,6 +1954,9 @@ impl eframe::App for SplatApp {
             self.palette_query.clear();
             self.active_dialog = Some(ActiveDialog::CommandPalette);
         }
+        if ctrl && !shift && ui.ctx().input(|i| i.key_pressed(egui::Key::J)) {
+            self.chat.open = !self.chat.open;
+        }
         if ctrl && !shift && ui.ctx().input(|i| i.key_pressed(egui::Key::Comma)) {
             self.open_settings(SettingsTab::General);
         }
@@ -1958,6 +2005,7 @@ impl eframe::App for SplatApp {
         });
 
         self.toolbox_panel(ui);
+        self.chat_dock(ui);
         self.inspector_panel(ui);
 
         egui::CentralPanel::default().show(ui, |ui| {

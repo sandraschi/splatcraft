@@ -269,30 +269,40 @@ Normative: mcd `standards/rust-artcraft/CRAFT_LLM_PROVIDER_STANDARD.md` and
 `CRAFT_SKILLS_AND_CHAT_STANDARD.md`.
 
 Phase 9a - One LLM layer
-- [ ] Search crates.io first (multi-provider clients such as `genai`, `async-openai`,
+- [x] Search crates.io first (multi-provider clients such as `genai`, `async-openai`,
       `ollama-rs`) and compare with the ~25 per-repo `llm.rs` copies in the fleet. Pick one
       approach and put it in a shared crate; do not add another copy to splatcraft.
+      Settled 2026-12-22: the fleet's shared layer (aicraft `craft-ai-core` and `craft-ai-ui`,
+      through `craft-biz-ui`) gained a chat with tool calls on 2026-12-16. splatcraft uses it
+      and has no LLM code of its own.
 
 Phase 9b - Settings > LLM tab
-- [ ] **Local, with model elicitation:** probe Ollama (`/api/tags`, `/api/ps`) and LM Studio
+- [ ] **Local, with model elicitation** (partial 2026-12-22: the shared panel lists installed
+      Ollama and LM Studio models and VRAM; no tools / embed badges, embedding models are not
+      filtered out, no pull suggestion): probe Ollama (`/api/tags`, `/api/ps`) and LM Studio
       (`/v1/models`, timeout <= 2 s). List installed models with size, VRAM-loaded, tools and
       embed badges; embedding-only models excluded from chat. Default model starts empty and
       is picked from what is installed. If nothing suitable is installed, say so and suggest
       a model to pull that fits the GPU.
-- [ ] **Cloud, with API key:** OpenAI, Anthropic, DeepSeek, OpenRouter and a custom
+- [x] (2026-12-22, except that keys are not in `craft-secrets`: the fleet standard keeps them in
+      `~/.craft/ai_config.json`, plain text, and the tab says so) **Cloud, with API key:** OpenAI, Anthropic, DeepSeek, OpenRouter and a custom
       OpenAI-compatible endpoint; key fields stored via `craft-secrets`, Test button, key
       never shown.
-- [ ] Save switches VRAM (evict other Ollama residents, warm the chosen model) and reports it.
+- [x] (2026-12-22, shared panel) Save switches VRAM (evict other Ollama residents, warm the chosen model) and reports it.
 
 Phase 9c - Chat dock
-- [ ] Right-hand dock per the chat standard (bounded width, wrapping, Send on the right).
-- [ ] Preprompt with splatcraft skills; tools are splatcraft's own ops (inspect, edit, render,
+- [x] (2026-12-22) Right-hand dock per the chat standard (bounded width, wrapping, Send on the right).
+- [x] (2026-12-22, `skills/splatcraft-workflow`, `splatcraft_core::tools`: the arguments decide
+      whether a call reads or changes something; paid calls say so on the card) Preprompt with splatcraft skills; tools are splatcraft's own ops (inspect, edit, render,
       convert, merge, library, worlds read-only actions). Spending actions need an explicit
       confirm dialog; at most 6 tool rounds; errors are shown as errors.
-- [ ] Privacy banner when a cloud provider is selected.
+- [x] (2026-12-22) Privacy banner when a cloud provider is selected.
 - [ ] World Labs prompt helpers: expand an idea into a Marble prompt, refine with the local LLM
       (`generate_world_prompt`, `refine_with_local_llm` parity).
-- [ ] MCP: the standard's six LLM tools.
+- [ ] MCP: the standard's six LLM tools. Not added: one of them (`llm_set_key`) takes a key
+      value, which this repo's secrets rule forbids for any MCP tool. Needs the owner's call.
+- [ ] Skills over MCP (`resources/list`, `resources/read`, `splat_skill_read`) and
+      `splatcraft-cli skills list|show|export` (chat standard section 2.3 and 2.4).
 
 ### Tier 10 - First-run onboarding, kanban, extensive help (est. 1 to 2 days)
 

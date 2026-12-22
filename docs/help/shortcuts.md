@@ -5,6 +5,7 @@
 | F1 | Help for what is in front |
 | Ctrl+O | Open a splat |
 | Ctrl+K | Command palette |
+| Ctrl+J | Chat |
 | Ctrl+, | Settings |
 | Ctrl+Z | Undo the last edit in the window |
 | Ctrl + mouse wheel | Zoom the whole window |

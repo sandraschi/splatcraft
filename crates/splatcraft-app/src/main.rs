@@ -9,6 +9,7 @@
 #![deny(clippy::todo)]
 
 mod app;
+mod chat;
 mod help;
 mod panels;
 mod settings;
@@ -75,9 +76,10 @@ fn shot_arg(args: &[String]) -> Result<Option<app::Shot>, String> {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        eprintln!("usage: splatcraft [--smoke] [--open PATH] [--screenshot PNG [--skin dark|light] [--view YAW,PITCH]]");
+        eprintln!("usage: splatcraft [--smoke] [--open PATH] [--chat] [--screenshot PNG [--skin dark|light] [--view YAW,PITCH]]");
         eprintln!("  --smoke           headless checks, exit 0 on success");
         eprintln!("  --open PATH       load a .ply or .spz into the viewport");
+        eprintln!("  --chat            start with the chat dock open");
         eprintln!(
             "  --screenshot PNG  open the window, save it as PNG once the scene is drawn, exit"
         );
@@ -86,6 +88,7 @@ fn main() {
         return;
     }
     let open = open_arg(&args);
+    let chat = args.iter().any(|a| a == "--chat");
     let shot = match shot_arg(&args) {
         Ok(s) => s,
         Err(e) => {
@@ -133,6 +136,7 @@ fn main() {
                     cc,
                     open_path.clone(),
                     shot.clone(),
+                    chat,
                 )))
             },
         ),

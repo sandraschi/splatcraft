@@ -5,6 +5,7 @@
 //! is set and where it comes from. Network checks run on a worker thread so
 //! the window never freezes while World Labs answers.
 
+use craft_biz_ui::chat::LlmSettingsPanel;
 use craft_biz_ui::skins::{self, SkinState};
 use eframe::egui;
 use serde_json::{json, Value};
@@ -172,6 +173,11 @@ pub struct SettingsState {
     server_job: Option<Receiver<(String, Value)>>,
     server_checked: Option<Instant>,
     server_error: Option<String>,
+    /// Shared provider / model / key panel, made when the LLM tab first shows.
+    llm: Option<LlmSettingsPanel>,
+    chat_transcripts: bool,
+    chat_instructions: String,
+    chat_message: String,
 }
 
 impl Default for SettingsState {
@@ -192,6 +198,10 @@ impl Default for SettingsState {
             server_job: None,
             server_checked: None,
             server_error: None,
+            llm: None,
+            chat_transcripts: true,
+            chat_instructions: String::new(),
+            chat_message: String::new(),
         }
     }
 }
@@ -220,6 +230,11 @@ impl SettingsState {
                     .or_else(|| v["effective"]["marble_cap"].as_u64())
                     .unwrap_or(self.cap_input);
                 self.tools_input = v["stored"]["tools_dir"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string();
+                self.chat_transcripts = v["stored"]["chat_transcripts"].as_bool().unwrap_or(true);
+                self.chat_instructions = v["stored"]["chat_instructions"]
                     .as_str()
                     .unwrap_or_default()
                     .to_string();
@@ -479,7 +494,7 @@ impl SettingsState {
                         Tab::General => general_tab(ui),
                         Tab::Appearance => skins::skin_settings_card(ui, skin),
                         Tab::WorldLabs => self.worlds_tab(ui),
-                        Tab::Llm => llm_tab(ui),
+                        Tab::Llm => self.llm_tab(ui),
                         Tab::Engines => self.engines_tab(ui),
                         Tab::Data => {
                             data_tab(ui, self.stored.as_ref());
@@ -495,6 +510,66 @@ impl SettingsState {
             event = SettingsEvent::Close;
         }
         event
+    }
+
+    /// Saved chat choices: keep transcripts, and the user's own instructions.
+    /// Reads settings.json once if the Settings window has not done so yet.
+    pub fn chat_prefs(&mut self) -> (bool, String) {
+        if self.stored.is_none() {
+            self.refresh_settings();
+        }
+        let saved = self.stored.as_ref().and_then(|r| r.as_ref().ok());
+        let s = saved.map(|v| &v["stored"]);
+        (
+            s.and_then(|s| s["chat_transcripts"].as_bool())
+                .unwrap_or(true),
+            s.and_then(|s| s["chat_instructions"].as_str())
+                .unwrap_or_default()
+                .to_string(),
+        )
+    }
+
+    fn llm_tab(&mut self, ui: &mut egui::Ui) {
+        ui.label(
+            "Cloud keys entered here are saved as plain text in ~/.craft/ai_config.json, \
+             which all craft apps share. To keep a key out of that file, leave the field \
+             empty and set the provider's environment variable instead, e.g. ANTHROPIC_API_KEY.",
+        );
+        ui.separator();
+        self.llm
+            .get_or_insert_with(|| LlmSettingsPanel::new("splatcraft"))
+            .show(ui);
+        ui.separator();
+        ui.heading("Chat (Ctrl+J)");
+        ui.checkbox(
+            &mut self.chat_transcripts,
+            "Keep chat transcripts (Windows: AppData\\Local\\splatcraft\\chat)",
+        );
+        let caption = ui.label("Your own instructions, sent with every chat message:");
+        ui.add(
+            egui::TextEdit::multiline(&mut self.chat_instructions)
+                .desired_rows(3)
+                .desired_width(560.0)
+                .hint_text("e.g. Answer in German. Write new files to my exports folder."),
+        )
+        .labelled_by(caption.id);
+        if ui.button("Save chat settings").clicked() {
+            let args = json!({
+                "action": "set",
+                "chat_transcripts": self.chat_transcripts,
+                "chat_instructions": self.chat_instructions,
+            });
+            self.chat_message = match dispatch("settings", &args) {
+                Ok(_) => {
+                    self.refresh_settings();
+                    "Chat settings saved.".to_string()
+                }
+                Err(e) => format!("Not saved: {e}"),
+            };
+        }
+        if !self.chat_message.is_empty() {
+            ui.label(&self.chat_message);
+        }
     }
 
     fn worlds_tab(&mut self, ui: &mut egui::Ui) {
@@ -779,14 +854,6 @@ fn general_tab(ui: &mut egui::Ui) {
     ui.small("Ctrl + mouse wheel zooms the whole window too.");
 }
 
-fn llm_tab(ui: &mut egui::Ui) {
-    ui.heading("LLM");
-    ui.label("Not built yet (planned in Tier 9 of docs/TIERED_PLAN.md):");
-    ui.label("- Local: find installed Ollama and LM Studio models and pick one.");
-    ui.label("- Cloud: OpenAI, Anthropic, DeepSeek, OpenRouter or a custom endpoint, with the key stored like the World Labs key.");
-    ui.label("- A chat dock that can run splatcraft operations for you.");
-}
-
 /// Status-bar tagline. Says plainly when the asset server is listening.
 pub fn tagline(server_port: Option<u64>) -> String {
     match server_port {
@@ -1022,6 +1089,28 @@ mod tests {
             Tab::Appearance,
             "settings_appearance_light",
         );
+    }
+
+    /// The harness fails when a control has no accessible name, and when the
+    /// window never settles. No golden: the panel shows the machine's own config.
+    #[test]
+    fn llm_tab_settles_and_every_field_has_a_name() {
+        let mut skin = SkinState {
+            app: String::new(),
+            ..SkinState::default()
+        };
+        let mut state = SettingsState {
+            tab: Tab::Llm,
+            ..SettingsState::default()
+        };
+        egui_kittest::Harness::builder()
+            .with_size(egui::vec2(760.0, 720.0))
+            .build_ui(move |ui| {
+                let ctx = ui.ctx().clone();
+                skin.apply_to_ctx(&ctx);
+                let _ = state.show(&ctx, &mut skin);
+            })
+            .run();
     }
 
     #[test]

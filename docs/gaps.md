@@ -65,7 +65,7 @@ only with a separately installed program).
 | Translations | missing | English only; no translation system yet (Craft rule 16). |
 | Screen reader names on the viewport | partial | The viewport reports a role and label since 2026-12-07; panels use egui's built-in widget names. Not checked with a screen reader. |
 | Real app screenshots | done | `docs/images/app-dark.png`, `app-light.png` (`splatcraft --screenshot`). |
-| LLM chat | missing | Settings has the LLM tab; the chat layer waits on the owner's choice (Tier 9). |
+| LLM chat | partial | Dock (Ctrl+J) and Settings > LLM since 2026-12-22, from the shared craft-biz-ui. Replies are not streamed and show as plain text. No World Labs prompt helper, no LLM tools or skills over MCP, transcripts only on Windows. Cloud keys sit in `~/.craft/ai_config.json` as plain text (fleet standard). |
 
 ## Meshes for making real objects (added 2026-12-08)
 
