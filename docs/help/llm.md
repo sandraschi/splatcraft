@@ -14,10 +14,11 @@ Open **Settings > LLM**, pick a provider, press **Refresh models**, click a mode
 - **Cloud:** OpenAI, Anthropic, DeepSeek, Meta, OpenRouter or your own endpoint, with your
   own key. The dock shows a warning, and asks once before the first message.
 
-The choice is shared with the other craft apps (`~/.craft/ai_config.json`). Cloud keys typed
-here are saved in that file **as plain text**. To avoid that, leave the field empty and set
-the provider's environment variable, for example `ANTHROPIC_API_KEY`. The World Labs key is
-not affected; it stays in the system's credential store.
+The choice is shared with the other craft apps (`~/.craft/ai_config.json`). Cloud keys go to
+the system's credential store (Windows Credential Manager, macOS Keychain, Secret Service on
+Linux), not into that file, and are shared by the craft apps too. An environment variable such
+as `ANTHROPIC_API_KEY` is used before the stored key. If an older version left a key in the
+file as plain text, the page says so in red; **Save selection** moves it.
 
 ## What it may do
 
@@ -43,3 +44,8 @@ another MCP client gets every splatcraft function as a tool, without a separate 
 Start it with two folders, `--automation-read-root` and `--automation-write-root`: the
 agent can open files only inside them and write only inside the write folder. Without both
 the server does not start.
+
+Agents and the command line can also see and change which model is used
+(`splatcraft-cli llm status`, `list`, `use`, `evict`, `test`; the tools are `splat_llm_...`).
+None of them takes or shows a key. Choosing or unloading an Ollama model affects every program
+that uses Ollama on this computer.

@@ -128,7 +128,7 @@ The MCP server and the app's chat share one tool table, `splatcraft_core::tools`
 action must be classified in `tools::reads_only` (when in doubt: not read-only, so the chat asks
 first); anything that spends credits or cannot be undone needs a `tools::confirm_note`. The chat
 dock and the LLM settings come from `craft_biz_ui::chat`; extend them there, not here.
-Ops: status, engine_status, inspect, convert, synth, edit, merge, render, worlds, library, prompts, settings, train, sharp, mesh, recolor, recipe, trellis, export, serve, hub, paintings, plex, board, diagnostics.
+Ops: status, engine_status, inspect, convert, synth, edit, merge, render, worlds, library, prompts, settings, train, sharp, mesh, recolor, recipe, trellis, export, serve, hub, paintings, plex, board, diagnostics, llm.
 
 Coordinate frames when handing data to other apps: splatcraft writes PLY in RDF (Y down);
 glTF and Marble's collider GLB are Y up (RUB). `mesh` builds its box in glTF's frame.
@@ -146,7 +146,7 @@ Check alignment with an off-centre splat: a centred one hides a flipped axis.
 - Hostile input: validate sizes against real byte length before allocating.
 - No stubs presented as features. Unsupported formats return `unsupported` (SPZ SH degree 4 does today).
 - No mocks that hide missing behaviour. `synth` data is labelled synthetic.
-- Secrets: never read, print, log, store or ask for an API key value. No MCP tool, chat tool or `dispatch` op may expose secrets; only the owner writes them, by typing into `splatcraft-cli secret set|delete` or the masked key field in the app's Settings window (owner's decision 2026-12-02, see docs/SECRETS_STANDARD.md rule 3). Do not remove that Settings field. If a key is needed, tell the owner to use Settings > World Labs or run `splatcraft-cli secret set worlds`.
+- Secrets: never read, print, log, store or ask for an API key value. No MCP tool, chat tool or `dispatch` op may expose secrets; only the owner writes them, by typing into `splatcraft-cli secret set|delete` or the masked key field in the app's Settings window (owner's decision 2026-12-02, see docs/SECRETS_STANDARD.md rule 3). Do not remove that Settings field. If a key is needed, tell the owner to use Settings > World Labs or run `splatcraft-cli secret set worlds`. The same holds for LLM provider keys: Settings > LLM only, and no `splat_llm_set_key` tool (owner's decision 2026-12-24).
 - Asset server (`serve`, owner's decision 2026-12-04): the one listening socket in splatcraft.
   It must stay bound to 127.0.0.1, GET/HEAD only, read-only, data folder only (other files
   only via `url share=true`, which copies into `<data>/share`), no directory listing, no CORS

@@ -13,6 +13,8 @@ repo; it has no splatcraft dependencies and can be lifted out as is.
 2. **Naming:** credential store service = the app name (`splatcraft`); entry =
    `<provider>-api-key` (`worldlabs-api-key`); environment variable = the provider's own
    conventional name (`WORLDLABS_API_KEY`). One short CLI name per secret (`worlds`).
+   LLM provider keys are shared by all craft apps, so their service is `craft-ai`
+   (`openai-api-key` and so on); `craft-ai-core` reads and writes them.
 3. **The owner types it, the agent never touches it.** A value is set or deleted only where
    the owner types it by hand: `<app>-cli secret set <name>` reads it with hidden input (or one
    line of stdin for scripts), and (since 2026-12-02, owner's decision) the app's

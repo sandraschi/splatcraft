@@ -284,8 +284,8 @@ Phase 9b - Settings > LLM tab
       embed badges; embedding-only models excluded from chat. Default model starts empty and
       is picked from what is installed. If nothing suitable is installed, say so and suggest
       a model to pull that fits the GPU.
-- [x] (2026-12-22, except that keys are not in `craft-secrets`: the fleet standard keeps them in
-      `~/.craft/ai_config.json`, plain text, and the tab says so) **Cloud, with API key:** OpenAI, Anthropic, DeepSeek, OpenRouter and a custom
+- [x] (2026-12-22; since 2026-12-24 the keys are in the system's credential store, service
+      `craft-ai`, through the shared `craft-ai-core`) **Cloud, with API key:** OpenAI, Anthropic, DeepSeek, OpenRouter and a custom
       OpenAI-compatible endpoint; key fields stored via `craft-secrets`, Test button, key
       never shown.
 - [x] (2026-12-22, shared panel) Save switches VRAM (evict other Ollama residents, warm the chosen model) and reports it.
@@ -299,8 +299,9 @@ Phase 9c - Chat dock
 - [x] (2026-12-22) Privacy banner when a cloud provider is selected.
 - [ ] World Labs prompt helpers: expand an idea into a Marble prompt, refine with the local LLM
       (`generate_world_prompt`, `refine_with_local_llm` parity).
-- [ ] MCP: the standard's six LLM tools. Not added: one of them (`llm_set_key`) takes a key
-      value, which this repo's secrets rule forbids for any MCP tool. Needs the owner's call.
+- [x] MCP: five of the standard's six LLM tools (2026-12-24, owner's decision):
+      `splat_llm_status`, `_list_models`, `_select`, `_evict`, `_test`, and
+      `splatcraft-cli llm`. `llm_set_key` stays out: no tool here takes a key.
 - [ ] Skills over MCP (`resources/list`, `resources/read`, `splat_skill_read`) and
       `splatcraft-cli skills list|show|export` (chat standard section 2.3 and 2.4).
 

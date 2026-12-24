@@ -19,6 +19,7 @@ pub mod export_xr;
 pub mod hub;
 pub(crate) mod launch;
 pub mod library;
+pub mod llm;
 pub mod media;
 pub mod ops;
 pub mod paths;
@@ -85,6 +86,7 @@ pub const OPS: &[&str] = &[
     "plex",
     "board",
     "diagnostics",
+    "llm",
 ];
 
 /// Run `op` with JSON `args`. The only function front ends need.
@@ -115,6 +117,7 @@ pub fn dispatch(op: &str, args: &Value) -> Result<Value> {
         "plex" => media::plex(args),
         "board" => board::board(args),
         "diagnostics" => diagnostics::diagnostics(args),
+        "llm" => llm::llm(args),
         other => Err(Error::Invalid(format!(
             "unknown op '{other}' (known: {})",
             OPS.join(", ")

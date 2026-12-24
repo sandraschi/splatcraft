@@ -34,7 +34,13 @@ impl ChatHost for SplatHost {
     fn tools(&self) -> Vec<ToolSpec> {
         tools::tools_list()
             .as_array()
-            .map(|a| a.iter().filter_map(ToolSpec::from_mcp).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(ToolSpec::from_mcp)
+                    // The model does not switch or unload itself.
+                    .filter(|t| !t.name.starts_with("splat_llm_"))
+                    .collect()
+            })
             .unwrap_or_default()
     }
 

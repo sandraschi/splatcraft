@@ -354,6 +354,38 @@ pub fn tools_list() -> Value {
             }}
         }));
         tools.push(json!({
+            "name": "splat_llm_status",
+            "description": "The LLM that splatcraft's chat and the other craft apps use: provider, model, whether it answers, models loaded in Ollama, GPU memory, and where each cloud key comes from (never the key). Keys are entered by the owner in Settings > LLM; no tool takes one.",
+            "inputSchema": {"type": "object", "properties": {}}
+        }));
+        tools.push(json!({
+            "name": "splat_llm_list_models",
+            "description": "Models a provider offers right now. Default: the selected provider.",
+            "inputSchema": {"type": "object", "properties": {
+                "provider": {"type": "string", "enum": craft_ai_core::PROVIDER_IDS}
+            }}
+        }));
+        tools.push(json!({
+            "name": "splat_llm_select",
+            "description": "Choose provider and model for all craft apps on this computer. The model must be one splat_llm_list_models shows. For Ollama this unloads every other model from the GPU, also one another program is using, and loads the chosen one.",
+            "inputSchema": {"type": "object", "properties": {
+                "provider": {"type": "string", "enum": craft_ai_core::PROVIDER_IDS},
+                "model": {"type": "string"}
+            }, "required": ["provider", "model"]}
+        }));
+        tools.push(json!({
+            "name": "splat_llm_evict",
+            "description": "Unload Ollama models from the GPU, also ones another program is using. keep: a model to leave loaded (it is loaded if it was not).",
+            "inputSchema": {"type": "object", "properties": {"keep": {"type": "string"}}}
+        }));
+        tools.push(json!({
+            "name": "splat_llm_test",
+            "description": "Send one short prompt to the selected model and return its reply and the time taken. A cloud provider may charge a small amount for it.",
+            "inputSchema": {"type": "object", "properties": {
+                "prompt": {"type": "string", "description": "at most 500 bytes; default asks for OK"}
+            }}
+        }));
+        tools.push(json!({
             "name": "splat_diagnostics",
             "description": "One health report: version, OS, data folder, engines found and missing, which secrets are set (never their values), asset server, recent serve and job log lines. online=true also checks the World Labs account (free) and probes local LLM runtimes (Ollama 11434, LM Studio 1234) for installed models.",
             "inputSchema": {"type": "object", "properties": {"online": {"type": "boolean", "default": false}}}
@@ -402,8 +434,23 @@ pub fn tools_list() -> Value {
     list
 }
 
+/// The LLM tools are one op; the tool name carries the action.
+fn llm_action(tool: &str) -> Option<&'static str> {
+    match tool {
+        "splat_llm_status" => Some("status"),
+        "splat_llm_list_models" => Some("list_models"),
+        "splat_llm_select" => Some("select"),
+        "splat_llm_evict" => Some("evict"),
+        "splat_llm_test" => Some("test"),
+        _ => None,
+    }
+}
+
 /// Tool name to core op.
 fn op_for(tool: &str) -> Option<&'static str> {
+    if llm_action(tool).is_some() {
+        return Some("llm");
+    }
     match tool {
         "splat_inspect" => Some("inspect"),
         "splat_convert" => Some("convert"),
@@ -435,6 +482,11 @@ fn op_for(tool: &str) -> Option<&'static str> {
 
 /// Runs one tool. The reply is the op's JSON, or `{success:false, error, ...}`.
 pub fn call(name: &str, args: &Value) -> Value {
+    if let Some(action) = llm_action(name) {
+        let mut args = args.as_object().cloned().unwrap_or_default();
+        args.insert("action".to_string(), json!(action));
+        return dispatch("llm", &Value::Object(args)).unwrap_or_else(|e| error_json(&e));
+    }
     match op_for(name) {
         Some(op) => dispatch(op, args).unwrap_or_else(|e| error_json(&e)),
         None => {
@@ -447,7 +499,12 @@ pub fn call(name: &str, args: &Value) -> Value {
 fn always_reads(name: &str) -> bool {
     matches!(
         name,
-        "splat_inspect" | "splat_library" | "splat_engine_status" | "splat_diagnostics"
+        "splat_inspect"
+            | "splat_library"
+            | "splat_engine_status"
+            | "splat_diagnostics"
+            | "splat_llm_status"
+            | "splat_llm_list_models"
     )
 }
 
@@ -560,6 +617,8 @@ mod tests {
             ("splat_export", json!({"target": "blender"})),
             ("splat_export", json!({"target": "blender", "plan": "true"})),
             ("splat_edit", json!({})),
+            ("splat_llm_select", json!({"action": "status"})),
+            ("splat_llm_test", json!({})),
             ("splat_unknown", json!({"action": "list"})),
         ] {
             assert!(!reads_only(tool, &args), "{tool} {args}");

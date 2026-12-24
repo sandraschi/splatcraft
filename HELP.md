@@ -96,7 +96,7 @@ splatcraft-cli engines
 Open items in `docs/TIERED_PLAN.md` (as of 2026-12-22):
 
 - The first real local training run (needs an orbit capture).
-- LLM tools and bundled skills over MCP. The chat dock itself is there (Ctrl+J, see
+- Bundled skills over MCP. The chat dock itself is there (Ctrl+J, see
   [LLM and chat](docs/help/llm.md)).
 - World Labs prompt helpers with the local model.
 - Placing an avatar and a world TV into a world.

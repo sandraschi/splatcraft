@@ -225,6 +225,11 @@ enum Cmd {
         #[arg(long)]
         online: bool,
     },
+    /// The LLM shared by all craft apps. Keys are entered in the app: Settings > LLM.
+    Llm {
+        #[command(subcommand)]
+        action: LlmCmd,
+    },
     /// The splat work board: get, move (card, column) or refresh (World Labs status).
     Board {
         #[arg(default_value = "get")]
@@ -296,6 +301,27 @@ enum Cmd {
         seed: u64,
         #[arg(long)]
         overwrite: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum LlmCmd {
+    /// Provider, model, reachability, loaded models, where each key comes from.
+    Status,
+    /// Models a provider offers right now (default: the selected provider).
+    List { provider: Option<String> },
+    /// Choose provider and model for all craft apps. Ollama: unloads other models.
+    Use { provider: String, model: String },
+    /// Unload Ollama models from the GPU.
+    Evict {
+        /// A model to leave loaded.
+        #[arg(long)]
+        keep: Option<String>,
+    },
+    /// Send one short prompt to the selected model.
+    Test {
+        #[arg(long)]
+        prompt: Option<String>,
     },
 }
 
@@ -613,6 +639,18 @@ fn main() {
             }
         },
         Cmd::Diagnostics { online } => run("diagnostics", json!({"online": online})),
+        Cmd::Llm { action } => run(
+            "llm",
+            match action {
+                LlmCmd::Status => json!({"action": "status"}),
+                LlmCmd::List { provider } => json!({"action": "list_models", "provider": provider}),
+                LlmCmd::Use { provider, model } => {
+                    json!({"action": "select", "provider": provider, "model": model})
+                }
+                LlmCmd::Evict { keep } => json!({"action": "evict", "keep": keep}),
+                LlmCmd::Test { prompt } => json!({"action": "test", "prompt": prompt}),
+            },
+        ),
         Cmd::Board {
             action,
             card,

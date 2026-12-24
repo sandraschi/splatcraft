@@ -530,12 +530,6 @@ impl SettingsState {
     }
 
     fn llm_tab(&mut self, ui: &mut egui::Ui) {
-        ui.label(
-            "Cloud keys entered here are saved as plain text in ~/.craft/ai_config.json, \
-             which all craft apps share. To keep a key out of that file, leave the field \
-             empty and set the provider's environment variable instead, e.g. ANTHROPIC_API_KEY.",
-        );
-        ui.separator();
         self.llm
             .get_or_insert_with(|| LlmSettingsPanel::new("splatcraft"))
             .show(ui);
