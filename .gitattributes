@@ -3,3 +3,6 @@
 *.spz binary
 *.glb binary
 *.png binary
+*.pdf binary
+*.epub binary
+*.designcraft binary
