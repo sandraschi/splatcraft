@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 - 2026-12-24
+
+Changes since v0.3.0 (commit subjects, newest first):
+
+- feat(llm): five LLM tools over MCP and CLI, keys in the credential store
+- feat(app): chat dock and LLM settings (Tier 9)
+- feat(core): one tool table for MCP and the chat, plus a bundled skill
+- fix(deny): allow the aicraft git source that craft-biz-ui now needs
+- fix(scripts): make Get-FileHash resolve under Windows PowerShell 5.1
+- fix(mcp): negotiate protocolVersion on initialize instead of hardcoding 2026-07-28
+- deps: craft-biz-ui v0.3.6 (shared chat dock)
+- deps: craft-biz-ui v0.3.5 (skins in the suite shell)
+- deps: craft-biz-ui v0.3.4 (Help Center Markdown renderer)
+- docs(help): HELP.md gets the seven Help Center sections
+
 ## 0.3.0 - 2026-12-12
 
 Changes since v0.2.0 (commit subjects, newest first):
